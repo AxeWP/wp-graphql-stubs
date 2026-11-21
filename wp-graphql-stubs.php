@@ -833,6 +833,326 @@ namespace WPGraphQL\Admin {
         {
         }
     }
+    /**
+     * Class DataSharing
+     *
+     * The Data Sharing tab of the WPGraphQL settings page, and the plugins registered on it with
+     * register_graphql_data_sharing_plugin().
+     *
+     * Each registered plugin gets a Share Usage Data toggle on the tab, handled by its own
+     * UsageTracking instance with a field name of its own, so a plugin's toggle only ever changes
+     * that plugin's opt-in state. Each also gets an email updates checkbox, below one shared address
+     * field, handled by EmailUpdates. DataSharingNotice asks about both in one admin notice, in place
+     * of each plugin's own Appsero notice.
+     *
+     * @package WPGraphQL\Admin
+     *
+     * @since 2.29.0
+     */
+    final class DataSharing
+    {
+        /**
+         * The settings section (and option name) of the Data Sharing tab.
+         */
+        public const SECTION = 'graphql_data_sharing_settings';
+        /**
+         * The prefix of each plugin's Share Usage Data field name. The plugin's slug follows it.
+         */
+        public const USAGE_DATA_FIELD_PREFIX = 'share_usage_data_';
+        /**
+         * Registers a plugin. See register_graphql_data_sharing_plugin() for the config.
+         *
+         * @param string              $slug   The plugin's Appsero client slug.
+         * @param array<string,mixed> $config The plugin config.
+         *
+         * @return bool Whether the plugin was registered.
+         */
+        public static function register_plugin(string $slug, array $config): bool
+        {
+        }
+        /**
+         * The registered plugins, keyed by Appsero client slug, in the order they were registered.
+         *
+         * @return array<string,array{name:string,slug:string,hash:string,version:string,usage_tracking:\WPGraphQL\Admin\UsageTracking}>
+         */
+        public static function get_registered_plugins(): array
+        {
+        }
+        /**
+         * The name of a plugin's Share Usage Data field in the Data Sharing section.
+         *
+         * @param string $slug The plugin's Appsero client slug.
+         */
+        public static function get_usage_data_field_name(string $slug): string
+        {
+        }
+        /**
+         * Registers the Data Sharing tab.
+         *
+         * Hooked to `graphql_init_settings` once a plugin is registered, so the tab never shows empty.
+         *
+         * @param \WPGraphQL\Admin\Settings\SettingsRegistry $registry The settings registry.
+         */
+        public static function register_section(\WPGraphQL\Admin\Settings\SettingsRegistry $registry): void
+        {
+        }
+        /**
+         * The Data Sharing tab's description: what the toggles send, said once for every plugin on the tab.
+         */
+        public static function get_section_description(): string
+        {
+        }
+        /**
+         * Removes the copy of WPGraphQL's Share Usage Data toggle that older versions kept in the general settings.
+         *
+         * The toggle moved to the Data Sharing tab. Appsero's `{slug}_allow_tracking` option holds the
+         * opt-in state, so it carries over on its own and only the old copy is left behind. Removing it
+         * means that a downgrade, where the old toggle reads this copy again, starts from the real state
+         * shown on the settings page instead of a value that may be out of date.
+         *
+         * Runs as an update routine, while WPGraphQL loads.
+         */
+        public static function remove_legacy_usage_data_setting(): void
+        {
+        }
+    }
+    /**
+     * Class DataSharingNotice
+     *
+     * The admin notice that asks about data sharing, in place of each plugin's own Appsero notice. One
+     * notice covers every plugin registered with register_graphql_data_sharing_plugin(), and asks two
+     * separate questions:
+     *
+     * - Usage data: Allow or No thanks, for every plugin that hasn't chosen yet. This is what the
+     *   Appsero notice asked.
+     * - Email updates: an address and a choice of plugins, with a button of its own. Nothing is checked
+     *   to start, and answering one question never answers the other. After the usage data choice, the
+     *   notice comes back once with only this part, so someone who answered that first still sees it.
+     *   Each user can dismiss it for themselves.
+     *
+     * Only users with `manage_options` see it, the same as the Appsero notice.
+     *
+     * @package WPGraphQL\Admin
+     *
+     * @since 2.29.0
+     */
+    final class DataSharingNotice
+    {
+        /**
+         * The admin-post action of the usage data form.
+         */
+        public const USAGE_ACTION = 'graphql_data_sharing_usage';
+        /**
+         * The admin-post action of the email updates form.
+         */
+        public const EMAIL_ACTION = 'graphql_data_sharing_email';
+        /**
+         * The admin-post action of the link that stops asking the current user about email updates.
+         */
+        public const DISMISS_ACTION = 'graphql_data_sharing_email_dismiss';
+        /**
+         * The query argument the forms redirect back with: `decided` or `emailed`.
+         */
+        public const QUERY_ARG = 'graphql_data_sharing_notice';
+        /**
+         * The user meta that records that a user doesn't want to be asked about email updates.
+         */
+        public const DISMISSED_META = 'graphql_email_updates_notice_dismissed';
+        /**
+         * @param \WPGraphQL\Admin\EmailUpdates $email_updates The email updates rows, which make the sign-up request.
+         */
+        public function __construct(\WPGraphQL\Admin\EmailUpdates $email_updates)
+        {
+        }
+        /**
+         * Register the hooks.
+         */
+        public function init(): void
+        {
+        }
+        /**
+         * The registered plugins whose site hasn't chosen about usage data yet.
+         *
+         * @return array<string,array{name:string,slug:string,hash:string,version:string,usage_tracking:\WPGraphQL\Admin\UsageTracking}>
+         */
+        public function get_undecided_plugins(): array
+        {
+        }
+        /**
+         * The registered plugins the current user could still sign up for email updates for: those with no
+         * confirmation request recorded, unless the user stopped being asked.
+         *
+         * @return array<string,array{name:string,slug:string,hash:string,version:string,usage_tracking:\WPGraphQL\Admin\UsageTracking}>
+         */
+        public function get_email_plugins(): array
+        {
+        }
+        /**
+         * Show the notice.
+         */
+        public function render(): void
+        {
+        }
+        /**
+         * Handle the usage data form, then go back to the page it was on.
+         */
+        public function handle_usage(): void
+        {
+        }
+        /**
+         * Apply the usage data choice to every plugin that hasn't chosen yet.
+         *
+         * @return string The URL to go back to.
+         */
+        public function process_usage(): string
+        {
+        }
+        /**
+         * Handle the email updates form, then go back to the page it was on.
+         */
+        public function handle_email(): void
+        {
+        }
+        /**
+         * Request a confirmation email for the plugins chosen, and keep what happened for the next page.
+         *
+         * @return string The URL to go back to.
+         */
+        public function process_email(): string
+        {
+        }
+        /**
+         * Handle the link that stops asking the current user about email updates.
+         */
+        public function handle_dismiss(): void
+        {
+        }
+        /**
+         * Stop asking the current user about email updates.
+         *
+         * @return string The URL to go back to.
+         */
+        public function process_dismiss(): string
+        {
+        }
+    }
+    /**
+     * Class EmailUpdates
+     *
+     * The Email Updates part of the Data Sharing tab: one address field, and one "email me about
+     * security releases, breaking changes and occasional product news" checkbox for each plugin
+     * registered with register_graphql_data_sharing_plugin().
+     *
+     * Each checkbox is its own consent, for that plugin's own mailing list. Saving the tab sends one
+     * request to the telemetry service for every plugin whose box was just checked, and the service
+     * emails a confirmation link for them, normally one email for all of them. Nobody is subscribed
+     * until they click the link, and the service never says whether an address is subscribed. So the stored
+     * state records, per plugin, that a confirmation was requested, for which address and when, not
+     * that anyone is subscribed. Unchecking a box clears that plugin's record and sends nothing:
+     * unsubscribing is done with the link in any of the emails.
+     *
+     * The request is sent straight to the telemetry service. It isn't part of the usage data
+     * check-ins, and doesn't depend on sharing usage data.
+     *
+     * @package WPGraphQL\Admin
+     *
+     * @since 2.29.0
+     */
+    final class EmailUpdates
+    {
+        /**
+         * The name of the row that introduces the email updates checkboxes.
+         */
+        public const HEADING_FIELD_NAME = 'email_updates';
+        /**
+         * The name of the email address field.
+         */
+        public const ADDRESS_FIELD_NAME = 'email_updates_address';
+        /**
+         * The prefix of each plugin's checkbox field name. The plugin's slug follows it.
+         */
+        public const FIELD_PREFIX = 'email_updates_for_';
+        /**
+         * The option that records the confirmation requests made from this site, keyed by plugin slug.
+         */
+        public const REQUESTS_OPTION = 'graphql_email_updates_requests';
+        /**
+         * The default subscribe endpoint of the telemetry service.
+         */
+        public const ENDPOINT = 'https://telemetry.wpgraphql.com/api/v1/email/subscribe';
+        /**
+         * Register the hooks.
+         */
+        public function init(): void
+        {
+        }
+        /**
+         * The name of a plugin's checkbox field.
+         *
+         * @param string $slug The plugin's Appsero client slug.
+         */
+        public static function get_field_name(string $slug): string
+        {
+        }
+        /**
+         * Remove the records of the confirmation requests. It doesn't unsubscribe anyone.
+         */
+        public function delete_requests(): void
+        {
+        }
+        /**
+         * The confirmation requests made from this site for plugins whose box is checked.
+         *
+         * @return array<string,array{email:string,requested_at:int}> The address and the time of each request, keyed by plugin slug.
+         */
+        public function get_requests(): array
+        {
+        }
+        /**
+         * The URL confirmation requests are sent to.
+         *
+         * @param string[] $hashes The telemetry client hashes of the plugins in the request.
+         */
+        public function get_endpoint(array $hashes): string
+        {
+        }
+        /**
+         * Add the email updates rows to the Data Sharing tab.
+         *
+         * The fields are built when the settings registry initializes, so they show the request records
+         * and the current user as they are when the settings are shown or saved.
+         *
+         * @param \WPGraphQL\Admin\Settings\SettingsRegistry $registry The settings registry.
+         */
+        public function add_fields(\WPGraphQL\Admin\Settings\SettingsRegistry $registry): void
+        {
+        }
+        /**
+         * Request confirmations when a save of the Data Sharing tab asks for them.
+         *
+         * @param mixed $value     The new option value.
+         * @param mixed $old_value The stored option value, or false when the option is new.
+         *
+         * @return mixed The new option value, with the fields set to the state that resulted.
+         */
+        public function on_pre_update_option($value, $old_value)
+        {
+        }
+        /**
+         * Ask the telemetry service for a confirmation email for some of the registered plugins.
+         *
+         * The opt-in notice uses this. It sends the request even for a plugin that already has one
+         * recorded, since asking from the notice is a new request.
+         *
+         * @param string[] $slugs   The Appsero client slugs of the plugins to sign up for.
+         * @param string   $address The address to send the confirmation email to.
+         *
+         * @return array<int,array{code:string,type:string,message:string}> What happened, as messages to show.
+         */
+        public function sign_up(array $slugs, string $address): array
+        {
+        }
+    }
 }
 namespace WPGraphQL\Admin\Extensions {
     /**
@@ -844,9 +1164,12 @@ namespace WPGraphQL\Admin\Extensions {
      * @phpstan-import-type ExtensionAuthor from \WPGraphQL\Admin\Extensions\Registry
      * @phpstan-import-type Extension from \WPGraphQL\Admin\Extensions\Registry
      *
+     * The description is never empty: is_valid_extension() drops extensions without one. It's typed
+     * string because translated descriptions can't be proven non-empty statically.
+     *
      * @phpstan-type PopulatedExtension array{
      *   name: non-empty-string,
-     *   description: non-empty-string,
+     *   description: string,
      *   plugin_url: non-empty-string,
      *   support_url: non-empty-string,
      *   documentation_url: non-empty-string,
@@ -946,7 +1269,7 @@ namespace WPGraphQL\Admin\Extensions {
      * }
      * @phpstan-type Extension array{
      *  name: non-empty-string,
-     *  description: non-empty-string,
+     *  description: string,
      *  plugin_url: non-empty-string,
      *  support_url: non-empty-string,
      *  documentation_url: non-empty-string,
@@ -965,7 +1288,7 @@ namespace WPGraphQL\Admin\Extensions {
          *
          * Fields:
          * - name: Required. The name of the extension.
-         * - description: Required. A description of the extension.
+         * - description: Required. A description of the extension, translated. An extension whose description is empty is left off the Extensions page.
          * - plugin_url: Required. The URL to the plugin.
          * - repo_url: Optional. The URL to the repository for the plugin.
          * - plugin_file: Optional. The file name of the plugin's main file (e.g. `wp-graphql-smart-cache.php`). When set, the extension is detected as installed/active by this file regardless of the directory it was installed into (WordPress.org installs and git checkouts often differ). Without it, detection falls back to matching the directory name against the last segment of `plugin_url`.
@@ -2667,11 +2990,17 @@ namespace WPGraphQL\Admin {
          */
         protected $section;
         /**
-         * The product name shown in the toggle's description.
+         * The product name shown in the toggle's description, or as its label on the Data Sharing tab.
          *
          * @var string
          */
         protected $product_name;
+        /**
+         * The name of the toggle's field within the settings section.
+         *
+         * @var string
+         */
+        protected $field_name;
         /**
          * Whether a save of the settings section is currently opting in or out.
          *
@@ -2681,14 +3010,26 @@ namespace WPGraphQL\Admin {
         /**
          * Extensions with their own Appsero client can reuse this class with their own section and name.
          *
+         * Plugins that share a settings section need a field name each, since the toggle only reads
+         * and writes its own field. register_graphql_data_sharing_plugin() picks one per plugin.
+         *
          * @param \Appsero\Insights $insights     The initialized Appsero insights instance.
          * @param string            $slug         The Appsero client slug.
          * @param string            $section      The settings section to add the toggle to.
-         * @param string            $product_name The product name shown in the toggle's description.
+         * @param string            $product_name The product name shown in the toggle's description, or as its label on the Data Sharing tab.
+         * @param string            $field_name   The name of the toggle's field within the section. Since 2.29.0.
          *
          * @since 2.26.0
          */
-        public function __construct($insights, string $slug, string $section = 'graphql_general_settings', string $product_name = 'WPGraphQL')
+        public function __construct($insights, string $slug, string $section = 'graphql_general_settings', string $product_name = 'WPGraphQL', string $field_name = self::FIELD_NAME)
+        {
+        }
+        /**
+         * The name of the toggle's field within the settings section.
+         *
+         * @since 2.29.0
+         */
+        public function get_field_name(): string
         {
         }
         /**
@@ -2737,7 +3078,34 @@ namespace WPGraphQL\Admin {
         {
         }
         /**
+         * Whether the site hasn't chosen yet: it hasn't opted in, and hasn't declined or dismissed the opt-in notice.
+         *
+         * @since 2.29.0
+         */
+        public function is_undecided(): bool
+        {
+        }
+        /**
+         * Opt the site in, as the opt-in notice's Allow button does. The caller checks `manage_options`.
+         *
+         * @since 2.29.0
+         */
+        public function opt_in(): void
+        {
+        }
+        /**
+         * Decline, as the opt-in notice's No thanks button does: the site isn't opted in, and isn't asked again.
+         *
+         * @since 2.29.0
+         */
+        public function opt_out(): void
+        {
+        }
+        /**
          * Register the toggle on the settings page.
+         *
+         * On the Data Sharing tab, where every registered plugin has a toggle, the row is labeled with
+         * the plugin's name and the tab's description says what is shared, once for all of them.
          */
         public function register_field(): void
         {
@@ -6440,7 +6808,7 @@ namespace WPGraphQL\Data {
          * @param array<string,mixed>       $input            The input for the mutation from the GraphQL request
          * @param \WP_Post_Type             $post_type_object The post_type_object for the mediaItem (attachment)
          * @param string                    $mutation_name    The name of the mutation being performed (create, update, etc.)
-         * @param array<string,mixed>|false $file             The mediaItem (attachment) file
+         * @param array<string,mixed>|false $file             The mediaItem (attachment) file, or false when updating an existing mediaItem
          *
          * @return array<string,mixed>
          */
@@ -9992,6 +10360,14 @@ namespace WPGraphQL\Registry {
          */
         protected $checking_compatibility = false;
         /**
+         * The fields registered with register_field() and deregistered with deregister_field(), keyed by
+         * the type name exactly as it was given, then by field name, with true for the latest registration
+         * and false for the latest deregistration. Read with has_registered_field().
+         *
+         * @var array<string,array<string,bool>>
+         */
+        protected $registered_field_names = [];
+        /**
          * TypeRegistry constructor.
          */
         public function __construct()
@@ -10259,6 +10635,38 @@ namespace WPGraphQL\Registry {
          * @throws \Exception
          */
         public function register_field(string $type_name, string $field_name, array $config): void
+        {
+        }
+        /**
+         * Whether a field has been registered to a type with register_field(), and not deregistered since.
+         *
+         * Fields registered this way, including through register_graphql_field(), register_graphql_fields()
+         * and connections, are only added to a type when its fields are built. This answers whether a field
+         * name is taken before then, without building the type, for example when deciding which interfaces
+         * a type should implement, since a type's fields have to match the fields of its interfaces.
+         *
+         * Fields are registered on the `graphql_register_initial_types`, `graphql_register_types` and
+         * `graphql_register_types_late` actions, so the answer is only complete once those have run. Call it
+         * when the type is being built, for example from the `graphql_type_interfaces` filter, not while
+         * registering.
+         *
+         * Only registrations count. It doesn't cover:
+         * - the `fields` in the type's own config, or fields it gets from its interfaces, including fields
+         *   registered to those interfaces,
+         * - fields added, removed or renamed by a fields filter (`graphql_{$type_name}_fields`,
+         *   `graphql_object_fields` and the like) or by rename_graphql_field().
+         *
+         * It returns true for a registration that's dropped when the type is built, for example one with
+         * no type, or whose type is excluded from the schema.
+         *
+         * @param string $type_name  The name of the type as it appears in the schema. Like the fields
+         *                           filters, only its first letter isn't case-sensitive.
+         * @param string $field_name The name of the field as it appears in the schema. register_field()
+         *                           formats names, so a field registered as `my_field` is `myField`.
+         *
+         * @since 2.29.0
+         */
+        public function has_registered_field(string $type_name, string $field_name): bool
         {
         }
         /**
@@ -26557,6 +26965,76 @@ namespace {
      * @since 0.13.0
      */
     function register_graphql_settings_field(string $group, array $config): void
+    {
+    }
+    /**
+     * Registers a plugin on the Data Sharing tab of the WPGraphQL settings page.
+     *
+     * The Data Sharing tab is where a site chooses what it shares with the WPGraphQL team. A registered
+     * plugin gets a row there, labeled with its name, with a "Share usage data with the WPGraphQL team"
+     * checkbox. The tab's description says once, for every plugin on it, what is shared and how often.
+     * The checkbox always shows the plugin's real opt-in state, Appsero's `{slug}_allow_tracking`
+     * option. Checking it opts the site in and requires the `manage_options` capability. Unchecking it
+     * opts the site out and stops the weekly check-ins, for any user who can save the settings page.
+     * Each plugin's checkbox only changes that plugin's opt-in state.
+     *
+     * The plugin also gets an "Email me about security releases, breaking changes and occasional
+     * product news" checkbox in the tab's Email Updates rows, below one address field shared by every
+     * plugin. Saving the tab sends one request to the telemetry service, with the `hash` of each plugin
+     * whose box was just checked, and the service emails a confirmation link for them. Checking a box
+     * requires the `manage_options` capability.
+     *
+     * Registering also replaces the plugin's Appsero opt-in notice with the Data Sharing notice, which
+     * asks once, for every registered plugin, about usage data and, separately, about email updates. A
+     * notice text set with `$insights->notice()` isn't shown.
+     *
+     * Registering also limits the plugin's Appsero deactivation feedback form to sites that opted in,
+     * so a plugin registered here should not gate the form itself as well.
+     *
+     * Call it once per plugin, after `$insights->init()` and before the `init` action. A plugin loads
+     * before or after WPGraphQL depending on its folder name, so check
+     * `function_exists( 'register_graphql_data_sharing_plugin' )` on `plugins_loaded`, and keep the
+     * plugin's own setting when the function doesn't exist (WPGraphQL versions without the tab).
+     *
+     * ```php
+     * add_action( 'plugins_loaded', static function () use ( $client, $insights ) {
+     *     if ( function_exists( 'register_graphql_data_sharing_plugin' ) ) {
+     *         register_graphql_data_sharing_plugin(
+     *             $client->slug,
+     *             [
+     *                 'insights' => $insights,
+     *                 'name'     => 'WPGraphQL Smart Cache',
+     *                 'hash'     => $client->hash,
+     *                 'version'  => WPGRAPHQL_SMART_CACHE_VERSION,
+     *             ]
+     *         );
+     *     }
+     * } );
+     * ```
+     *
+     * @param string              $slug   The plugin's Appsero client slug, the prefix of its Appsero options. Its
+     *                                    checkbox is stored as `share_usage_data_{slug}` (the slug passed through
+     *                                    sanitize_key()) in the `graphql_data_sharing_settings` option, as a copy
+     *                                    of the real opt-in state.
+     * @param array<string,mixed> $config The plugin config: `insights` (required, the initialized Appsero insights
+     *                                    instance), `name` (required, the plugin name shown on the tab), `hash`
+     *                                    (required, the plugin's Appsero project hash, which also names the plugin's
+     *                                    mailing list to the telemetry service) and `version` (the
+     *                                    plugin's version).
+     *
+     * @phpstan-param array{
+     *  insights: \Appsero\Insights,
+     *  name: string,
+     *  hash: string,
+     *  version?: string,
+     * } $config
+     *
+     * @return bool Whether the plugin was registered. An empty slug, a config with a missing or invalid key, or a
+     *              slug that is already registered is reported with _doing_it_wrong() and not registered.
+     *
+     * @since 2.29.0
+     */
+    function register_graphql_data_sharing_plugin(string $slug, array $config): bool
     {
     }
     /**
