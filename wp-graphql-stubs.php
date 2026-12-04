@@ -1477,6 +1477,47 @@ namespace WPGraphQL\Admin\GraphiQL {
         }
     }
 }
+namespace WPGraphQL\Admin {
+    /**
+     * Registers the `react-jsx-runtime` script on WordPress versions that don't provide it.
+     *
+     * WPGraphQL's admin scripts are built with the automatic JSX runtime, so they depend on
+     * the `react-jsx-runtime` script, which WordPress only registers from 6.6 on. On older
+     * versions this registers a small stand-in built on `React.createElement()`, so the
+     * scripts still load. When WordPress (or another plugin) has already registered the
+     * handle, this does nothing.
+     *
+     * @package WPGraphQL\Admin
+     * @since 2.30.0
+     */
+    class ReactJsxRuntime
+    {
+        /**
+         * The script handle WordPress registers the JSX runtime under.
+         *
+         * @since 2.30.0
+         */
+        public const HANDLE = 'react-jsx-runtime';
+        /**
+         * Registers the stand-in after WordPress registers its default scripts.
+         *
+         * @since 2.30.0
+         */
+        public static function init(): void
+        {
+        }
+        /**
+         * Registers the stand-in script if the handle isn't registered yet.
+         *
+         * @param \WP_Scripts $scripts The scripts registry.
+         *
+         * @since 2.30.0
+         */
+        public static function register(\WP_Scripts $scripts): void
+        {
+        }
+    }
+}
 namespace WPGraphQL\Admin\Settings {
     /**
      * Class Settings
@@ -6103,12 +6144,14 @@ namespace WPGraphQL\Data {
         /**
          * Given a node, returns the GraphQL Type
          *
-         * @param mixed $node The node to resolve the type of
+         * @param mixed                                     $node The node to resolve the type of
+         * @param \WPGraphQL\AppContext|null                $context The current request context.
+         * @param \GraphQL\Type\Definition\ResolveInfo|null $info The field resolution information.
          *
          * @return string
          * @throws \GraphQL\Error\UserError If no type is found for the node.
          */
-        public static function resolve_node_type($node)
+        public static function resolve_node_type($node, $context = null, $info = null)
         {
         }
         /**
@@ -8134,6 +8177,26 @@ namespace WPGraphQL\Model {
         {
         }
         /**
+         * Returns the ID inside a global ID of this model's type, e.g.
+         * `\WPGraphQL\Model\Post::from_global_id( 'cG9zdDox' )` returns `'1'`.
+         *
+         * Returns null when the global ID is malformed or encodes a different type, so a
+         * `user` global ID passed where a post is expected is rejected instead of being
+         * read as a post's database ID. Some models share a type (`Post` and `MenuItem`
+         * both use `post`, `Term` and `Menu` both use `term`), so a match does not prove
+         * which kind of object the ID points to. Loading it still decides that.
+         *
+         * @param string $global_id The global ID to decode.
+         *
+         * @return ?string The decoded ID, or null if the global ID isn't one of this model's.
+         *
+         * @throws \LogicException If the model does not have a global ID.
+         * @since 2.30.0
+         */
+        public static function from_global_id(string $global_id): ?string
+        {
+        }
+        /**
          * Magic method to re-map the isset check on the child class looking for properties when
          * resolving the fields
          *
@@ -8443,6 +8506,21 @@ namespace WPGraphQL\Model {
          * @param \WP_Comment $comment_author The incoming comment author array to be modeled
          */
         public function __construct(\WP_Comment $comment_author)
+        {
+        }
+        /**
+         * A comment's author is private wherever the comment is.
+         *
+         * A comment author can be loaded on its own, for example through node(id:), without
+         * going through the comment it belongs to, so it applies the comment's visibility
+         * itself: held, spam and trashed comments, comments on content the viewer can't see,
+         * and anything the comment's visibility filters hide.
+         *
+         * @since 2.30.0
+         *
+         * @return bool
+         */
+        protected function is_private()
         {
         }
         /**
@@ -10804,6 +10882,23 @@ namespace WPGraphQL\Registry\Utils {
      */
     class PostObject
     {
+        /**
+         * Resolves a post type's GraphQL type name.
+         *
+         * For interface and union kinds, uses the callback result when it is a non-empty
+         * string or an ObjectType. Otherwise, returns graphql_single_name.
+         *
+         * @since 2.30.0
+         *
+         * @param \WP_Post_Type|null                        $post_type_object The registered post type, if available.
+         * @param mixed                                     $node The node whose type is being resolved.
+         * @param \WPGraphQL\AppContext|null                $context The current request context.
+         * @param \GraphQL\Type\Definition\ResolveInfo|null $info The field resolution information.
+         * @return string|null The resolved or registered type name, or null if the post type is absent or lacks graphql_single_name.
+         */
+        public static function resolve_type_name(?\WP_Post_Type $post_type_object, $node, $context = null, $info = null): ?string
+        {
+        }
         /**
          * Registers a post_type type to the schema as either a GraphQL object, interface, or union.
          *
