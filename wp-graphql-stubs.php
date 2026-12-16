@@ -3303,6 +3303,19 @@ namespace WPGraphQL {
         {
         }
         /**
+         * Whether a loader is registered for $key, so get_loader() can return it instead of throwing.
+         *
+         * The type in a global ID is the key of the loader that loads it, so this also says whether
+         * a global ID of that type can be loaded at all.
+         *
+         * @param string $key The name of the loader.
+         *
+         * @since 2.31.0
+         */
+        public function has_loader(string $key): bool
+        {
+        }
+        /**
          * Retrieves loader assigned to $key
          *
          * @template T of key-of<self::DEFAULT_LOADERS>
@@ -3497,15 +3510,16 @@ namespace WPGraphQL\Data {
         /**
          * This handles inserting the comment and creating
          *
-         * @param array<string,mixed> $input         The input for the mutation
-         * @param array<string,mixed> $output_args   The output args
-         * @param string              $mutation_name The name of the mutation being performed
-         * @param bool                $update        Whether it's an update action
+         * @param array<string,mixed>    $input         The input for the mutation
+         * @param array<string,mixed>    $output_args   The output args
+         * @param string                 $mutation_name The name of the mutation being performed
+         * @param bool                   $update        Whether it's an update action
+         * @param ?\WPGraphQL\AppContext $context       The AppContext of the request. A new one is created when it isn't passed.
          *
          * @return array<string,mixed>
-         * @throws \GraphQL\Error\UserError If the comment author is not provided.
+         * @throws \GraphQL\Error\UserError If the comment author is not provided, or parent is not a valid ID for a comment.
          */
-        public static function prepare_comment_object(array $input, array &$output_args, string $mutation_name, $update = false)
+        public static function prepare_comment_object(array $input, array &$output_args, string $mutation_name, $update = false, ?\WPGraphQL\AppContext $context = null)
         {
         }
         /**
@@ -4587,6 +4601,34 @@ namespace WPGraphQL\Data\Connection {
          * @param int $offset The ID of the node used for the cursor offset.
          */
         public function is_valid_offset($offset)
+        {
+        }
+    }
+    /**
+     * Resolves connections to CommentAuthor nodes, the authors of comments left without a user account.
+     *
+     * Each node is the author of one comment (a CommentAuthor is modeled from the comment's own
+     * author fields), so a person who left several comments appears once per comment.
+     *
+     * @package WPGraphQL\Data\Connection
+     * @since 2.31.0
+     */
+    class CommentAuthorConnectionResolver extends \WPGraphQL\Data\Connection\CommentConnectionResolver
+    {
+        /**
+         * {@inheritDoc}
+         */
+        protected function loader_name(): string
+        {
+        }
+        /**
+         * {@inheritDoc}
+         *
+         * @param array<string,mixed> $args The GraphQL input args.
+         *
+         * @return array<string,mixed>
+         */
+        protected function prepare_query_args(array $args): array
         {
         }
     }
@@ -6155,6 +6197,47 @@ namespace WPGraphQL\Data {
         {
         }
         /**
+         * Returns the ID inside a global ID if the ID loads the same kind of object as $loader_key does.
+         *
+         * The node(id:) field loads a global ID through the loader registered for its type. This accepts
+         * a global ID wherever that loader is the same kind of loader as $loader_key, so an ID issued in an
+         * older format (such as `nav_menu_item:<id>` for a menu item), or with a type an extension
+         * registers for its own loader, works anywhere its object can be loaded. An ID that would load
+         * something else, such as a post's ID passed where a comment is expected, returns null instead
+         * of being read as the comment with the same number.
+         *
+         * @param string                $global_id  The global ID.
+         * @param \WPGraphQL\AppContext $context    The AppContext of the request.
+         * @param string                $loader_key The key of the loader the caller loads the object with, such as `comment`.
+         *
+         * @return ?string The decoded ID, or null if the global ID is malformed or loads a different kind of object.
+         * @throws \GraphQL\Error\UserError If no loader is registered for $loader_key.
+         * @since 2.31.0
+         */
+        public static function get_node_id_from_global_id(string $global_id, \WPGraphQL\AppContext $context, string $loader_key): ?string
+        {
+        }
+        /**
+         * Returns the database ID for an ID input that takes either a database ID or a global ID.
+         *
+         * A database ID, as an integer or a numeric string, is returned through absint(). A global ID
+         * is only accepted if it loads the same kind of object as $loader_key does, as
+         * get_node_id_from_global_id() decides, so a user's ID passed where a post is expected is
+         * rejected rather than read as the post with the same number. Utils::get_database_id_from_id()
+         * accepts a global ID of any type.
+         *
+         * @param int|string            $id         The ID input: a database ID, as an integer or a numeric string, or a global ID.
+         * @param \WPGraphQL\AppContext $context    The AppContext of the request.
+         * @param string                $loader_key The key of the loader the caller loads the object with, such as `post`.
+         *
+         * @return int|false The database ID, or false if the ID is malformed or loads a different kind of object.
+         * @throws \GraphQL\Error\UserError If no loader is registered for $loader_key.
+         * @since 2.31.0
+         */
+        public static function get_database_id_from_id($id, \WPGraphQL\AppContext $context, string $loader_key)
+        {
+        }
+        /**
          * Given the ID of a node, this resolves the data
          *
          * @param string                               $global_id The Global ID of the node
@@ -6852,10 +6935,12 @@ namespace WPGraphQL\Data {
          * @param \WP_Post_Type             $post_type_object The post_type_object for the mediaItem (attachment)
          * @param string                    $mutation_name    The name of the mutation being performed (create, update, etc.)
          * @param array<string,mixed>|false $file             The mediaItem (attachment) file, or false when updating an existing mediaItem
+         * @param ?\WPGraphQL\AppContext    $context          The AppContext of the request. A new one is created when it isn't passed.
          *
          * @return array<string,mixed>
+         * @throws \GraphQL\Error\UserError If authorId or parentId is not a valid ID for a user or a post.
          */
-        public static function prepare_media_item(array $input, \WP_Post_Type $post_type_object, string $mutation_name, $file)
+        public static function prepare_media_item(array $input, \WP_Post_Type $post_type_object, string $mutation_name, $file, ?\WPGraphQL\AppContext $context = null)
         {
         }
         /**
@@ -6996,14 +7081,15 @@ namespace WPGraphQL\Data {
         /**
          * This handles inserting the post object
          *
-         * @param array<string,mixed> $input            The input for the mutation
-         * @param \WP_Post_Type       $post_type_object The post_type_object for the type of post being mutated
-         * @param string              $mutation_name    The name of the mutation being performed
+         * @param array<string,mixed>    $input            The input for the mutation
+         * @param \WP_Post_Type          $post_type_object The post_type_object for the type of post being mutated
+         * @param string                 $mutation_name    The name of the mutation being performed
+         * @param ?\WPGraphQL\AppContext $context          The AppContext of the request. A new one is created when it isn't passed.
          *
          * @return array<string,mixed>
-         * @throws \Exception
+         * @throws \GraphQL\Error\UserError If authorId or parentId is not a valid ID for a user or a post.
          */
-        public static function prepare_post_object($input, $post_type_object, $mutation_name)
+        public static function prepare_post_object($input, $post_type_object, $mutation_name, ?\WPGraphQL\AppContext $context = null)
         {
         }
         /**
@@ -7028,14 +7114,15 @@ namespace WPGraphQL\Data {
          * Given a $post_id and $input from the mutation, check to see if any term associations are
          * being made, and properly set the relationships
          *
-         * @param int                 $post_id           The ID of the postObject being mutated
-         * @param array<string,mixed> $input             The input for the mutation
-         * @param \WP_Post_Type       $post_type_object The Post Type Object for the type of post being mutated
-         * @param string              $mutation_name     The name of the mutation (ex: create, update, delete)
+         * @param int                    $post_id           The ID of the postObject being mutated
+         * @param array<string,mixed>    $input             The input for the mutation
+         * @param \WP_Post_Type          $post_type_object The Post Type Object for the type of post being mutated
+         * @param string                 $mutation_name     The name of the mutation (ex: create, update, delete)
+         * @param ?\WPGraphQL\AppContext $context           The AppContext of the request. A new one is created when it isn't passed.
          *
          * @return void
          */
-        protected static function set_object_terms(int $post_id, array $input, \WP_Post_Type $post_type_object, string $mutation_name)
+        protected static function set_object_terms(int $post_id, array $input, \WP_Post_Type $post_type_object, string $mutation_name, ?\WPGraphQL\AppContext $context = null)
         {
         }
         /**
@@ -7094,13 +7181,14 @@ namespace WPGraphQL\Data {
          *
          * @throws \GraphQL\Error\UserError User error for invalid term.
          *
-         * @param array<string,mixed> $input         The input from the GraphQL Request
-         * @param \WP_Taxonomy        $taxonomy The Taxonomy object for the type of term being mutated
-         * @param string              $mutation_name The name of the mutation (create, update, etc)
+         * @param array<string,mixed>    $input         The input from the GraphQL Request
+         * @param \WP_Taxonomy           $taxonomy The Taxonomy object for the type of term being mutated
+         * @param string                 $mutation_name The name of the mutation (create, update, etc)
+         * @param ?\WPGraphQL\AppContext $context       The AppContext of the request. A new one is created when it isn't passed.
          *
          * @return array<string,mixed>
          */
-        public static function prepare_object(array $input, \WP_Taxonomy $taxonomy, string $mutation_name)
+        public static function prepare_object(array $input, \WP_Taxonomy $taxonomy, string $mutation_name, ?\WPGraphQL\AppContext $context = null)
         {
         }
         /**
@@ -11866,6 +11954,25 @@ namespace WPGraphQL\Server {
 }
 namespace WPGraphQL\Type\Connection {
     /**
+     * Registers RootQuery connections to CommentAuthor.
+     *
+     * @package WPGraphQL\Type\Connection
+     * @since 2.31.0
+     */
+    class CommentAuthors
+    {
+        /**
+         * Register connections to CommentAuthor.
+         *
+         * @return void
+         * @throws \Exception
+         * @since 2.31.0
+         */
+        public static function register_connections()
+        {
+        }
+    }
+    /**
      * Connection arguments shared by enqueued asset connections.
      */
     class EnqueuedAssets
@@ -16026,6 +16133,20 @@ namespace WPGraphQL\Utils {
          * @return array<string,array<string,array<string>>>
          */
         public static function get_allowed_wp_kses_html()
+        {
+        }
+        /**
+         * Decodes a global ID into the type and ID it encodes.
+         *
+         * Returns null unless both parts are present, so callers don't have to guard against the
+         * partial results Relay::fromGlobalId() returns for malformed input.
+         *
+         * @param string $global_id The global ID.
+         *
+         * @return ?array{type:string,id:string}
+         * @since 2.31.0
+         */
+        public static function decode_global_id(string $global_id): ?array
         {
         }
         /**
