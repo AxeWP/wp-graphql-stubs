@@ -5319,6 +5319,25 @@ namespace WPGraphQL\Data {
         {
         }
         /**
+         * Whether an incoming value for a connector setting is an API key that
+         * WordPress would reject, so the caller stores an empty string instead.
+         *
+         * This matches the REST settings endpoint: for an AI provider connector that
+         * uses an API key, a non-empty string is checked with core's
+         * `_wp_connectors_is_ai_api_key_valid()`, and anything other than `true`
+         * (including `null` when the provider is not registered in the AI client)
+         * counts as rejected. Core has no public function for this check, so this
+         * calls that private one, and does not check when it doesn't exist.
+         *
+         * @param string $option_name The option name.
+         * @param mixed  $value       The incoming value.
+         *
+         * @since 2.32.0
+         */
+        public static function is_rejected_ai_api_key(string $option_name, $value): bool
+        {
+        }
+        /**
          * Masks an API key in WordPress core's format: one bullet per character
          * except the last four, capped at 16 bullets, followed by the last four
          * characters.
@@ -11039,6 +11058,23 @@ namespace WPGraphQL\Registry\Utils {
     class TermObject
     {
         /**
+         * Resolves a taxonomy's GraphQL type name.
+         *
+         * For interface and union kinds, uses the callback result when it is a non-empty
+         * string or an ObjectType. Otherwise, returns graphql_single_name.
+         *
+         * @since 2.32.0
+         *
+         * @param \WP_Taxonomy|null                         $tax_object The registered taxonomy, if available.
+         * @param mixed                                     $node The node whose type is being resolved.
+         * @param \WPGraphQL\AppContext|null                $context The current request context.
+         * @param \GraphQL\Type\Definition\ResolveInfo|null $info The field resolution information.
+         * @return string|null The resolved or registered type name, or null if the taxonomy is absent or lacks graphql_single_name.
+         */
+        public static function resolve_type_name(?\WP_Taxonomy $tax_object, $node, $context = null, $info = null): ?string
+        {
+        }
+        /**
          * Registers a taxonomy type to the schema as either a GraphQL object, interface, or union.
          *
          * @param \WP_Taxonomy $tax_object Taxonomy.
@@ -11560,12 +11596,10 @@ namespace GraphQL\Validator\Rules {
         {
         }
         /**
-         * Given a selectionSet, adds all fields in that selection to
-         * the passed in map of fields, and returns it at the end.
+         * Given a selectionSet, adds all fields in that selection to the passed in map of fields, and returns it at the end.
          *
-         * Note: This is not the same as execution's collectFields because at static
-         * time we do not know what object type will be used, so we unconditionally
-         * spread in all fragments.
+         * Note: This is not the same as execution's collectFields.
+         * At static time we do not know what object type will be used, so we unconditionally spread in all fragments.
          *
          * @see \GraphQL\Validator\Rules\OverlappingFieldsCanBeMerged
          *
@@ -11734,17 +11768,14 @@ namespace GraphQL\Server {
     class Helper
     {
         /**
-         * Parses HTTP request using PHP globals and returns GraphQL OperationParams
-         * contained in this request. For batched requests it returns an array of OperationParams.
+         * Parses HTTP request using PHP globals and returns GraphQL OperationParams contained in this request.
+         * For batched requests it returns an array of OperationParams.
          *
-         * This function does not check validity of these params
-         * (validation is performed separately in validateOperationParams() method).
+         * This function does not check validity of these params (validation is performed separately in validateOperationParams() method).
          *
-         * If $readRawBodyFn argument is not provided - will attempt to read raw request body
-         * from `php://input` stream.
+         * If $readRawBodyFn argument is not provided - will attempt to read raw request body from `php://input` stream.
          *
-         * Internally it normalizes input to $method, $bodyParams and $queryParams and
-         * calls `parseRequestParams()` to produce actual return value.
+         * Internally it normalizes input to $method, $bodyParams and $queryParams and calls `parseRequestParams()` to produce actual return value.
          *
          * For PSR-7 request parsing use `parsePsrRequest()` instead.
          *
@@ -11758,8 +11789,7 @@ namespace GraphQL\Server {
         {
         }
         /**
-         * Parses normalized request params and returns instance of OperationParams
-         * or array of OperationParams in case of batch operation.
+         * Parses normalized request params and returns instance of OperationParams or array of OperationParams in case of batch operation.
          *
          * Returned value is a suitable input for `executeOperation` or `executeBatch` (if array)
          *
@@ -11776,8 +11806,7 @@ namespace GraphQL\Server {
         {
         }
         /**
-         * Checks validity of OperationParams extracted from HTTP request and returns an array of errors
-         * if params are invalid (or empty array when params are valid).
+         * Checks validity of OperationParams extracted from HTTP request and returns an array of errors if params are invalid (or empty array when params are valid).
          *
          * @return list<RequestError>
          *
@@ -11787,8 +11816,7 @@ namespace GraphQL\Server {
         {
         }
         /**
-         * Executes GraphQL operation with given server configuration and returns execution result
-         * (or promise when promise adapter is different from SyncPromiseAdapter).
+         * Executes GraphQL operation with given server configuration and returns execution result (or promise when promise adapter is different from SyncPromiseAdapter).
          *
          * @throws \Exception
          * @throws \GraphQL\Error\InvariantViolation
@@ -11801,8 +11829,7 @@ namespace GraphQL\Server {
         {
         }
         /**
-         * Executes batched GraphQL operations with shared promise queue
-         * (thus, effectively batching deferreds|promises of all queries at once).
+         * Executes batched GraphQL operations with shared promise queue (thus, effectively batching deferreds|promises of all queries at once).
          *
          * @param array<OperationParams> $operations
          *
@@ -11829,6 +11856,9 @@ namespace GraphQL\Server {
          * @return mixed
          */
         protected function loadPersistedQuery(\GraphQL\Server\ServerConfig $config, \GraphQL\Server\OperationParams $operationParams)
+        {
+        }
+        protected function findUnambiguousOperation(\GraphQL\Language\AST\DocumentNode $document, ?string $operationName): ?\GraphQL\Language\AST\OperationDefinitionNode
         {
         }
         /** @return array<mixed>|null */
@@ -13946,6 +13976,20 @@ namespace GraphQL\Type\Definition {
         /** @phpstan-var EnumTypeConfig */
         public array $config;
         /**
+         * Lazily initialized.
+         *
+         * @var array<int, EnumValueDefinition>
+         */
+        protected array $values;
+        /**
+         * Lazily initialized.
+         *
+         * @var \GraphQL\Utils\MixedStore<EnumValueDefinition>
+         */
+        protected \GraphQL\Utils\MixedStore $valueLookup;
+        /** @var array<string, EnumValueDefinition> */
+        protected array $nameLookup;
+        /**
          * @phpstan-param EnumTypeConfig $config
          *
          * @throws \GraphQL\Error\InvariantViolation
@@ -13974,6 +14018,15 @@ namespace GraphQL\Type\Definition {
         {
         }
         /**
+         * @throws \InvalidArgumentException
+         * @throws \GraphQL\Error\InvariantViolation
+         *
+         * @return \GraphQL\Utils\MixedStore<EnumValueDefinition>
+         */
+        protected function getValueLookup(): \GraphQL\Utils\MixedStore
+        {
+        }
+        /**
          * @throws \GraphQL\Error\Error
          * @throws \GraphQL\Error\InvariantViolation
          */
@@ -13993,6 +14046,10 @@ namespace GraphQL\Type\Definition {
          * @throws \GraphQL\Error\InvariantViolation
          */
         public function assertValid(): void
+        {
+        }
+        /** @throws \GraphQL\Error\InvariantViolation */
+        protected function initializeNameLookup(): void
         {
         }
         /** @throws \GraphQL\Error\InvariantViolation */
@@ -14089,6 +14146,14 @@ namespace GraphQL\Type\Definition {
     {
         use \GraphQL\Type\Definition\NamedTypeImplementation;
         public bool $isOneOf;
+        /**
+         * Lazily initialized.
+         *
+         * @var array<string, InputObjectField>
+         */
+        protected array $fields;
+        /** @var ParseValueFn|null */
+        protected $parseValue;
         public ?\GraphQL\Language\AST\InputObjectTypeDefinitionNode $astNode;
         /** @var array<\GraphQL\Language\AST\InputObjectTypeExtensionNode> */
         public array $extensionASTNodes;
@@ -14161,6 +14226,16 @@ namespace GraphQL\Type\Definition {
          * @throws \GraphQL\Error\InvariantViolation
          */
         public function assertValid(): void
+        {
+        }
+        /**
+         * Validates that oneOf input object constraints are met.
+         *
+         * @param array<string, InputObjectField> $fields
+         *
+         * @throws \GraphQL\Error\InvariantViolation
+         */
+        protected function validateOneOfConstraints(array $fields): void
         {
         }
         public function astNode(): ?\GraphQL\Language\AST\InputObjectTypeDefinitionNode
@@ -14252,6 +14327,25 @@ namespace WPGraphQL\Type {
      */
     trait WPInterfaceTrait
     {
+        /**
+         * The type's field configs, once get_fields() has prepared them.
+         *
+         * Kept apart from graphql-php's own $fields property, which holds the
+         * field definitions it builds from these.
+         *
+         * @var array<string, array<string, mixed>>
+         */
+        private $prepared_fields = [];
+        /**
+         * The interfaces the type implements, including inherited ones, once
+         * getInterfaces() has resolved them.
+         *
+         * Kept apart from graphql-php's own $interfaces property, which it fills
+         * from the type's config.
+         *
+         * @var array<string, \GraphQL\Type\Definition\InterfaceType>
+         */
+        private $resolved_interfaces = [];
         /**
          * Given an array of interfaces, this gets the Interfaces the Type should implement including inherited interfaces.
          *
@@ -14431,9 +14525,9 @@ namespace GraphQL\Type\Definition {
          *
          * @var array<string, FieldDefinition|UnresolvedFieldDefinition>
          */
-        private array $fields;
+        protected array $fields;
         /** @throws \GraphQL\Error\InvariantViolation */
-        private function initializeFields(): void
+        protected function initializeFields(): void
         {
         }
         /** @throws \GraphQL\Error\InvariantViolation */
@@ -14475,7 +14569,7 @@ namespace GraphQL\Type\Definition {
          *
          * @var array<int, InterfaceType>
          */
-        private array $interfaces;
+        protected array $interfaces;
         public function implementsInterface(\GraphQL\Type\Definition\InterfaceType $interfaceType): bool
         {
         }
@@ -14483,7 +14577,7 @@ namespace GraphQL\Type\Definition {
         public function getInterfaces(): array
         {
         }
-        private function initializeInterfaces(): void
+        protected function initializeInterfaces(): void
         {
         }
         /** @throws \GraphQL\Error\InvariantViolation */
@@ -14571,14 +14665,6 @@ namespace WPGraphQL\Type {
          * @var \WPGraphQL\Registry\TypeRegistry
          */
         public $type_registry;
-        /**
-         * @var array<string, array<string, mixed>>
-         */
-        public $fields;
-        /**
-         * @var \GraphQL\Type\Definition\InterfaceType[]
-         */
-        public $interfaces = [];
         /**
          * WPInterfaceType constructor.
          *
@@ -14769,9 +14855,7 @@ namespace GraphQL\Type\Definition {
      *         ],
      *     ]);
      *
-     * When two types need to refer to each other, or a type needs to refer to
-     * itself in a field, you can use a function expression (aka a closure or a
-     * thunk) to supply the fields lazily.
+     * When two types need to refer to each other, or a type needs to refer to itself in a field, you can use a function expression (aka a closure or a thunk) to supply the fields lazily.
      *
      * Example:
      *
@@ -14888,14 +14972,6 @@ namespace WPGraphQL\Type {
          */
         public $type_registry;
         /**
-         * @var array<string, array<string, mixed>>
-         */
-        public $fields;
-        /**
-         * @var array<\GraphQL\Type\Definition\InterfaceType>
-         */
-        public $interfaces = [];
-        /**
          * WPObjectType constructor.
          *
          * Sets up a WPObjectType instance with the given configuration and type registry.
@@ -14951,9 +15027,8 @@ namespace GraphQL\Type\Definition {
     /**
      * Scalar Type Definition.
      *
-     * The leaf values of any request and input values to arguments are
-     * Scalars (or Enums) and are defined with a name and a series of coercion
-     * functions used to ensure validity.
+     * The leaf values of any request and input values to arguments are Scalars (or Enums).
+     * They are defined with a name and a series of coercion functions used to ensure validity.
      *
      * Example:
      *
@@ -15129,6 +15204,18 @@ namespace GraphQL\Type\Definition {
         public array $extensionASTNodes;
         /** @phpstan-var UnionConfig */
         public array $config;
+        /**
+         * Lazily initialized.
+         *
+         * @var array<int, ObjectType>
+         */
+        protected array $types;
+        /**
+         * Lazily initialized.
+         *
+         * @var array<string, bool>
+         */
+        protected array $possibleTypeNames;
         /**
          * @phpstan-param UnionConfig $config
          *
@@ -15642,6 +15729,35 @@ namespace WPGraphQL\Utils {
          * @throws \GraphQL\Error\SyntaxError|\Exception
          */
         public function set_query_models(?\GraphQL\Type\Schema $schema, ?string $query): array
+        {
+        }
+        /**
+         * Returns the list keys for post types registered as a GraphQL interface or union
+         * whose entries a list of the given type can return.
+         *
+         * The keys use the post type's graphql_single_name, which is what Smart Cache
+         * purges when an entry is published. The post type's object types are picked by
+         * graphql_resolve_type, so on a normal request they are often not in the schema.
+         *
+         * @since 2.32.0
+         *
+         * @param \GraphQL\Type\Schema                                                      $schema     The WPGraphQL Schema.
+         * @param \GraphQL\Type\Definition\InterfaceType|\GraphQL\Type\Definition\UnionType $field_type The interface or union type the list returns.
+         *
+         * @return string[]
+         */
+        protected static function get_abstract_post_type_list_keys(\GraphQL\Type\Schema $schema, \GraphQL\Type\Definition\Type $field_type): array
+        {
+        }
+        /**
+         * Whether the entries of an interface or union type implement the given interface.
+         *
+         * @since 2.32.0
+         *
+         * @param \GraphQL\Type\Definition\Type          $type           The interface or union type.
+         * @param \GraphQL\Type\Definition\InterfaceType $interface_type The interface to check for.
+         */
+        protected static function abstract_type_implements_interface(\GraphQL\Type\Definition\Type $type, \GraphQL\Type\Definition\InterfaceType $interface_type): bool
         {
         }
         /**
@@ -16546,9 +16662,9 @@ namespace GraphQL\Type {
     /**
      * Schema Definition (see [schema definition docs](schema-definition.md)).
      *
-     * A Schema is created by supplying the root types of each type of operation:
-     * query, mutation (optional) and subscription (optional). A schema definition is
-     * then supplied to the validator and executor. Usage Example:
+     * A Schema is created by supplying the root types of each type of operation: query, mutation (optional) and subscription (optional).
+     * A schema definition is then supplied to the validator and executor.
+     * Usage Example:
      *
      *     $schema = new GraphQL\Type\Schema([
      *       'query' => $MyAppQueryRootType,
@@ -16570,6 +16686,25 @@ namespace GraphQL\Type {
      */
     class Schema
     {
+        protected \GraphQL\Type\SchemaConfig $config;
+        /**
+         * Contains currently resolved schema types.
+         *
+         * @var array<string, \GraphQL\Type\Definition\Type&\GraphQL\Type\Definition\NamedType>
+         */
+        protected array $resolvedTypes = [];
+        /**
+         * Lazily initialised.
+         *
+         * @var array<string, \GraphQL\Utils\InterfaceImplementations>
+         */
+        protected array $implementationsMap;
+        /** True when $resolvedTypes contains all possible schema types. */
+        protected bool $fullyLoaded = false;
+        /** @var array<string, \GraphQL\Type\Definition\ScalarType>|null Lazily initialised by getScalarOverrides(). */
+        protected ?array $scalarOverrides = null;
+        /** @var array<int, \GraphQL\Error\Error> */
+        protected array $validationErrors;
         public ?string $description;
         public ?\GraphQL\Language\AST\SchemaDefinitionNode $astNode;
         /** @var array<\GraphQL\Language\AST\SchemaExtensionNode> */
@@ -16589,7 +16724,8 @@ namespace GraphQL\Type {
         /**
          * Returns all types in this schema.
          *
-         * This operation requires a full schema scan. Do not use in production environment.
+         * This operation requires a full schema scan.
+         * Do not use in production environment.
          *
          * @throws \GraphQL\Error\InvariantViolation
          *
@@ -16668,6 +16804,26 @@ namespace GraphQL\Type {
         {
         }
         /**
+         * @throws \GraphQL\Error\InvariantViolation
+         *
+         * @return (\GraphQL\Type\Definition\Type&\GraphQL\Type\Definition\NamedType)|null
+         */
+        protected function loadType(string $typeName): ?\GraphQL\Type\Definition\Type
+        {
+        }
+        /** @return array<string, \GraphQL\Type\Definition\ScalarType> */
+        protected function getScalarOverrides(): array
+        {
+        }
+        /**
+         * Resolve config->types to an array, materializing callables and generators.
+         *
+         * @return array<\GraphQL\Type\Definition\Type|callable(): \GraphQL\Type\Definition\Type>
+         */
+        protected function materializeTypes(): array
+        {
+        }
+        /**
          * @template T of \GraphQL\Type\Definition\Type
          *
          * @param \GraphQL\Type\Definition\Type|callable $type
@@ -16680,10 +16836,10 @@ namespace GraphQL\Type {
         {
         }
         /**
-         * Returns all possible concrete types for given abstract type
-         * (implementations for interfaces and members of union type for unions).
+         * Returns all possible concrete types for given abstract type (implementations for interfaces and members of union type for unions).
          *
-         * This operation requires full schema scan. Do not use in production environment.
+         * This operation requires full schema scan.
+         * Do not use in production environment.
          *
          * @param \GraphQL\Type\Definition\AbstractType&\GraphQL\Type\Definition\Type $abstractType
          *
@@ -16699,13 +16855,22 @@ namespace GraphQL\Type {
         /**
          * Returns all types that implement a given interface type.
          *
-         * This operation requires full schema scan. Do not use in production environment.
+         * This operation requires full schema scan.
+         * Do not use in production environment.
          *
          * @api
          *
          * @throws \GraphQL\Error\InvariantViolation
          */
         public function getImplementations(\GraphQL\Type\Definition\InterfaceType $abstractType): \GraphQL\Utils\InterfaceImplementations
+        {
+        }
+        /**
+         * @throws \GraphQL\Error\InvariantViolation
+         *
+         * @return array<string, \GraphQL\Utils\InterfaceImplementations>
+         */
+        protected function collectImplementations(): array
         {
         }
         /**
@@ -16734,7 +16899,8 @@ namespace GraphQL\Type {
         /**
          * Throws if the schema is not valid.
          *
-         * This operation requires a full schema scan. Do not use in production environment.
+         * This operation requires a full schema scan.
+         * Do not use in production environment.
          *
          * @throws \GraphQL\Error\Error
          * @throws \GraphQL\Error\InvariantViolation
@@ -16747,7 +16913,8 @@ namespace GraphQL\Type {
         /**
          * Validate the schema and return any errors.
          *
-         * This operation requires a full schema scan. Do not use in production environment.
+         * This operation requires a full schema scan.
+         * Do not use in production environment.
          *
          * @throws \GraphQL\Error\InvariantViolation
          *
@@ -16775,7 +16942,7 @@ namespace WPGraphQL {
          *
          * @var \GraphQL\Type\SchemaConfig
          */
-        public $config;
+        public \GraphQL\Type\SchemaConfig $config;
         /**
          * Holds the $filterable_config which allows WordPress access to modifying the
          * $config that gets passed down to the Executable Schema
@@ -18590,6 +18757,10 @@ namespace GraphQL\Executor\Promise\Adapter {
         public function then(?callable $onFulfilled = null, ?callable $onRejected = null): self
         {
         }
+        /** @throws \GraphQL\Error\InvariantViolation */
+        protected function enqueueWaitingPromises(): void
+        {
+        }
     }
 }
 namespace GraphQL {
@@ -18632,8 +18803,7 @@ namespace GraphQL\Error {
     /**
      * Implementing ClientAware allows graphql-php to decide if this error is safe to be shown to clients.
      *
-     * Only errors that both implement this interface and return true from `isClientSafe()`
-     * will retain their original error message during formatting.
+     * Only errors that both implement this interface and return true from `isClientSafe()` will retain their original error message during formatting.
      *
      * All other errors will have their message replaced with "Internal server error".
      */
@@ -18659,34 +18829,36 @@ namespace GraphQL\Error {
         public function getExtensions(): ?array;
     }
     /**
-     * Describes an Error found during the parse, validate, or
-     * execute phases of performing a GraphQL operation. In addition to a message
-     * and stack trace, it also includes information about the locations in a
-     * GraphQL document and/or execution result that correspond to the Error.
+     * Describes an Error found during the parse, validate, or execute phases of performing a GraphQL operation.
+     * In addition to a message and stack trace, it also includes information about the locations in a GraphQL document and/or execution result that correspond to the Error.
      *
-     * When the error was caused by an exception thrown in resolver, original exception
-     * is available via `getPrevious()`.
+     * When the error was caused by an exception thrown in resolver, original exception is available via `getPrevious()`.
      *
      * Also read related docs on [error handling](error-handling.md)
      *
-     * Class extends standard PHP `\Exception`, so all standard methods of base `\Exception` class
-     * are available in addition to those listed below.
+     * Class extends standard PHP `\Exception`, so all standard methods of base `\Exception` class are available in addition to those listed below.
      *
      * @see \GraphQL\Tests\Error\ErrorTest
      */
     class Error extends \Exception implements \JsonSerializable, \GraphQL\Error\ClientAware, \GraphQL\Error\ProvidesExtensions
     {
         /**
-         * An array describing the JSON-path into the execution response which
-         * corresponds to this error. Only included for errors during execution.
+         * Lazily initialized.
+         *
+         * @var array<int, \GraphQL\Language\SourceLocation>
+         */
+        protected array $locations;
+        /**
+         * An array describing the JSON-path into the execution response which corresponds to this error.
+         * Only included for errors during execution.
          * When fields are aliased, the path includes aliases.
          *
          * @var list<int|string>|null
          */
         public ?array $path;
         /**
-         * An array describing the JSON-path into the execution response which
-         * corresponds to this error. Only included for errors during execution.
+         * An array describing the JSON-path into the execution response which corresponds to this error.
+         * Only included for errors during execution.
          * This will never include aliases.
          *
          * @var list<int|string>|null
@@ -18698,6 +18870,15 @@ namespace GraphQL\Error {
          * @var array<\GraphQL\Language\AST\Node>|null
          */
         public ?array $nodes;
+        /**
+         * The source GraphQL document for the first location of this error.
+         *
+         * Note that if this Error represents more than one node, the source may not represent nodes after the first node.
+         */
+        protected ?\GraphQL\Language\Source $source;
+        /** @var array<int, int>|null */
+        protected ?array $positions;
+        protected bool $isClientSafe;
         /** @var array<string, mixed>|null */
         protected ?array $extensions;
         /**
@@ -18711,9 +18892,8 @@ namespace GraphQL\Error {
         {
         }
         /**
-         * Given an arbitrary Error, presumably thrown while attempting to execute a
-         * GraphQL operation, produce a new GraphQLError aware of the location in the
-         * document responsible for the original Error.
+         * Given an arbitrary Error, presumably thrown while attempting to execute a GraphQL operation, this produces a new GraphQLError.
+         * The new GraphQLError is aware of the location in the document responsible for the original Error.
          *
          * @param mixed $error
          * @param iterable<\GraphQL\Language\AST\Node>|\GraphQL\Language\AST\Node|null $nodes
@@ -18743,9 +18923,8 @@ namespace GraphQL\Error {
          * $location->line;
          * $location->column;
          *
-         * Errors during validation often contain multiple locations, for example to
-         * point out to field mentioned in multiple fragments. Errors during execution include a
-         * single location, the field which produced the error.
+         * Errors during validation often contain multiple locations, for example to point out to field mentioned in multiple fragments.
+         * Errors during execution include a single location, the field which produced the error.
          *
          * @return array<int, \GraphQL\Language\SourceLocation>
          *
@@ -18760,7 +18939,8 @@ namespace GraphQL\Error {
         }
         /**
          * Returns an array describing the path from the root value to the field which produced this error.
-         * Only included for execution errors. When fields are aliased, the path includes aliases.
+         * Only included for execution errors.
+         * When fields are aliased, the path includes aliases.
          *
          * @return list<int|string>|null
          *
@@ -18771,7 +18951,8 @@ namespace GraphQL\Error {
         }
         /**
          * Returns an array describing the path from the root value to the field which produced this error.
-         * Only included for execution errors. This will never include aliases.
+         * Only included for execution errors.
+         * This will never include aliases.
          *
          * @return list<int|string>|null
          *
@@ -18838,8 +19019,7 @@ namespace GraphQL\Error {
     }
     /**
      * This class is used for [default error formatting](error-handling.md).
-     * It converts PHP exceptions to [spec-compliant errors](https://facebook.github.io/graphql/#sec-Errors)
-     * and provides tools for error debugging.
+     * It converts PHP exceptions to [spec-compliant errors](https://facebook.github.io/graphql/#sec-Errors) and provides tools for error debugging.
      *
      * @see ExecutionResult
      *
@@ -18850,6 +19030,7 @@ namespace GraphQL\Error {
      */
     class FormattedError
     {
+        protected static string $internalErrorMessage = 'Internal server error';
         /**
          * Set default error message for internal errors formatted using createFormattedError().
          * This value can be overridden by passing 3rd argument to `createFormattedError()`.
@@ -18859,18 +19040,30 @@ namespace GraphQL\Error {
         public static function setInternalErrorMessage(string $msg): void
         {
         }
-        /**
-         * Prints a GraphQLError to a string, representing useful location information
-         * about the error's position in the source.
-         */
+        /** Prints a GraphQLError to a string, representing useful location information about the error's position in the source. */
         public static function printError(\GraphQL\Error\Error $error): string
+        {
+        }
+        /** Render a helpful description of the location of the error in the GraphQL Source document. */
+        protected static function highlightSourceAtLocation(\GraphQL\Language\Source $source, \GraphQL\Language\SourceLocation $location): string
+        {
+        }
+        protected static function lineText(\GraphQL\Language\Source $source, int $line): ?string
+        {
+        }
+        protected static function getColumnOffset(\GraphQL\Language\Source $source, \GraphQL\Language\SourceLocation $location): int
+        {
+        }
+        protected static function spaces(int $length): string
+        {
+        }
+        protected static function leftPad(int $length, string $str): string
         {
         }
         /**
          * Convert any exception to a GraphQL spec compliant array.
          *
-         * This method only exposes the exception message when the given exception
-         * implements the ClientAware interface, or when debug flags are passed.
+         * This method only exposes the exception message when the given exception implements the ClientAware interface, or when debug flags are passed.
          *
          * For a list of available debug flags @see \GraphQL\Error\DebugFlag constants.
          *
@@ -18926,8 +19119,7 @@ namespace GraphQL\Error {
     }
     /**
      * Note:
-     * This exception should not inherit base Error exception as it is raised when there is an error somewhere in
-     * user-land code.
+     * This exception should not inherit base Error exception as it is raised when there is an error somewhere in user-land code.
      */
     class InvariantViolation extends \LogicException
     {
@@ -18935,8 +19127,7 @@ namespace GraphQL\Error {
     /**
      * Thrown when failing to serialize a leaf value.
      *
-     * Not generally safe for clients, as the wrong given value could
-     * be something not intended to ever be seen by clients.
+     * Not generally safe for clients, as the wrong given value could be something not intended to ever be seen by clients.
      */
     class SerializationError extends \Exception
     {
@@ -19022,13 +19213,48 @@ namespace GraphQL\Error {
 }
 namespace GraphQL\Executor {
     /**
+     * Calculates the complexity of the operation that execution selects.
+     *
+     * @phpstan-import-type ExecutionOptions from Executor
+     *
+     * @see \GraphQL\Tests\Executor\ComplexityTest
+     */
+    class Complexity
+    {
+        /**
+         * Returns the errors of coercing the variables the complexity depends on, and the complexity of the operation to execute.
+         *
+         * Expects a document that passed validation.
+         * Returns the complexity 0 when execution would select no operation, since execution then reports that error.
+         * With a maxQueryComplexity other than 0, the errors include the complexity error once the complexity exceeds it, and complexity functions are skipped once their children exceed it.
+         *
+         * @param array<string, mixed>|null $variableValues
+         *
+         * @phpstan-param ExecutionOptions $options
+         *
+         * @throws \Exception
+         *
+         * @return array{list<\GraphQL\Error\Error>, int}
+         *
+         * @api
+         */
+        public static function calculate(\GraphQL\Type\Schema $schema, \GraphQL\Language\AST\DocumentNode $document, ?array $variableValues = null, ?string $operationName = null, array $options = []): array
+        {
+        }
+        /** Selects the operation like ReferenceExecutor::buildExecutionContext(), which takes the last of duplicate names. */
+        protected static function executedOperation(\GraphQL\Language\AST\DocumentNode $document, ?string $operationName): ?\GraphQL\Language\AST\OperationDefinitionNode
+        {
+        }
+    }
+    /**
      * Data that must be available at all points during query execution.
      *
-     * Namely, schema of the type system that is currently executing,
-     * and the fragments defined in the query document.
+     * Namely, schema of the type system that is currently executing, and the fragments defined in the query document.
      *
      * @phpstan-import-type FieldResolver from Executor
      * @phpstan-import-type ArgsMapper from Executor
+     * @phpstan-import-type ExecutionOptions from Executor
+     * @phpstan-import-type ResolveInfoOptions from \GraphQL\Type\Definition\ResolveInfo
      */
     class ExecutionContext
     {
@@ -19057,16 +19283,36 @@ namespace GraphQL\Executor {
         /** @var list<\GraphQL\Error\Error> */
         public array $errors;
         public \GraphQL\Executor\Promise\PromiseAdapter $promiseAdapter;
+        /** @var array<string, mixed>|null */
+        public ?array $rawVariableValues;
+        /** @phpstan-var ResolveInfoOptions */
+        public array $resolveInfoOptions;
         /**
          * @param array<string, \GraphQL\Language\AST\FragmentDefinitionNode> $fragments
          * @param mixed $rootValue
          * @param mixed $contextValue
          * @param array<string, mixed> $variableValues
          * @param list<\GraphQL\Error\Error> $errors
+         * @param array<string, mixed>|null $rawVariableValues
          *
          * @phpstan-param FieldResolver $fieldResolver
+         * @phpstan-param ExecutionOptions $options
          */
-        public function __construct(\GraphQL\Type\Schema $schema, array $fragments, $rootValue, $contextValue, \GraphQL\Language\AST\OperationDefinitionNode $operation, array $variableValues, array $errors, callable $fieldResolver, callable $argsMapper, \GraphQL\Executor\Promise\PromiseAdapter $promiseAdapter)
+        public function __construct(
+            \GraphQL\Type\Schema $schema,
+            array $fragments,
+            $rootValue,
+            $contextValue,
+            \GraphQL\Language\AST\OperationDefinitionNode $operation,
+            array $variableValues,
+            array $errors,
+            callable $fieldResolver,
+            callable $argsMapper,
+            \GraphQL\Executor\Promise\PromiseAdapter $promiseAdapter,
+            ?array $rawVariableValues = null,
+            // TODO make non-optional and move after $variableValues in next major release
+            array $options = []
+        )
         {
         }
         public function addError(\GraphQL\Error\Error $error): void
@@ -19075,11 +19321,9 @@ namespace GraphQL\Executor {
     }
     /**
      * Returned after [query execution](executing-queries.md).
-     * Represents both - result of successful execution and of a failed one
-     * (with errors collected in `errors` prop).
+     * Represents both - result of successful execution and of a failed one (with errors collected in `errors` prop).
      *
-     * Could be converted to [spec-compliant](https://facebook.github.io/graphql/#sec-Response-Format)
-     * serializable array using `toArray()`.
+     * Could be converted to [spec-compliant](https://facebook.github.io/graphql/#sec-Response-Format) serializable array using `toArray()`.
      *
      * @phpstan-type SerializableError array{
      *   message: string,
@@ -19111,8 +19355,7 @@ namespace GraphQL\Executor {
         /**
          * Errors registered during query execution.
          *
-         * If an error was caused by exception thrown in resolver, $error->getPrevious() would
-         * contain original exception.
+         * If an error was caused by exception thrown in resolver, $error->getPrevious() would contain original exception.
          *
          * @api
          *
@@ -19127,6 +19370,18 @@ namespace GraphQL\Executor {
          * @var array<string, mixed>|null
          */
         public ?array $extensions = null;
+        /**
+         * @var callable|null
+         *
+         * @phpstan-var ErrorFormatter|null
+         */
+        protected $errorFormatter;
+        /**
+         * @var callable|null
+         *
+         * @phpstan-var ErrorsHandler|null
+         */
+        protected $errorsHandler;
         /**
          * @param array<string, mixed>|null $data
          * @param list<\GraphQL\Error\Error> $errors
@@ -19177,11 +19432,9 @@ namespace GraphQL\Executor {
         {
         }
         /**
-         * Converts GraphQL query result to spec-compliant serializable array using provided
-         * errors handler and formatter.
+         * Converts GraphQL query result to spec-compliant serializable array using provided errors handler and formatter.
          *
-         * If debug argument is passed, output of error formatter is enriched which debugging information
-         * ("debugMessage", "trace" keys depending on flags).
+         * If debug argument is passed, output of error formatter is enriched which debugging information ("debugMessage", "trace" keys depending on flags).
          *
          * $debug argument must sum of flags from @see \GraphQL\Error\DebugFlag
          *
@@ -19198,12 +19451,46 @@ namespace GraphQL\Executor {
      *
      * @phpstan-type ArgsMapper callable(array<string, mixed>, \GraphQL\Type\Definition\FieldDefinition, \GraphQL\Language\AST\FieldNode, mixed): mixed
      * @phpstan-type FieldResolver callable(mixed, array<string, mixed>, mixed, \GraphQL\Type\Definition\ResolveInfo): mixed
-     * @phpstan-type ImplementationFactory callable(\GraphQL\Executor\Promise\PromiseAdapter, \GraphQL\Type\Schema, \GraphQL\Language\AST\DocumentNode, mixed, mixed, array<mixed>, ?string, callable, callable): ExecutorImplementation
+     * @phpstan-type ImplementationFactory callable(\GraphQL\Executor\Promise\PromiseAdapter, \GraphQL\Type\Schema, \GraphQL\Language\AST\DocumentNode, mixed, mixed, array<mixed>, ?string, callable, callable, ExecutionOptions): ExecutorImplementation
+     * @phpstan-type ExecutionOptions array{
+     *   maxCoercionErrors?: int,
+     *   maxLookAheadFields?: int,
+     *   maxQueryComplexity?: int,
+     * }
+     *
+     * - **maxCoercionErrors**:
+     *   Variable coercion aborts with an additional error once it finds more errors than this.
+     *   Defaults to 50.
+     * - **maxLookAheadFields**:
+     *   `ResolveInfo::getFieldSelection()`, `getFieldSelectionWithAliases()` and `lookAhead()` throw once they visit more fields, fragments and merged keys than this.
+     *   Defaults to `ResolveInfo::MAX_LOOK_AHEAD_FIELDS`.
+     * - **maxQueryComplexity**:
+     *   `GraphQL::executeQuery()` and `GraphQL::promiseToExecute()` reject the operation to execute once its complexity exceeds this, see `Complexity::calculate()`.
+     *   Defaults to 0, which disables the check.
      *
      * @see \GraphQL\Tests\Executor\ExecutorTest
      */
     class Executor
     {
+        /**
+         * @var callable
+         *
+         * @phpstan-var FieldResolver
+         */
+        protected static $defaultFieldResolver = [self::class, 'defaultFieldResolver'];
+        /**
+         * @var callable
+         *
+         * @phpstan-var ArgsMapper
+         */
+        protected static $defaultArgsMapper = [self::class, 'defaultArgsMapper'];
+        protected static ?\GraphQL\Executor\Promise\PromiseAdapter $defaultPromiseAdapter;
+        /**
+         * @var callable
+         *
+         * @phpstan-var ImplementationFactory
+         */
+        protected static $implementationFactory = [\GraphQL\Executor\ReferenceExecutor::class, 'create'];
         /** @phpstan-return FieldResolver */
         public static function getDefaultFieldResolver(): callable
         {
@@ -19237,6 +19524,7 @@ namespace GraphQL\Executor {
         }
         /**
          * Set a custom executor implementation factory.
+         * It receives the execution options as its last argument.
          *
          * @phpstan-param ImplementationFactory $implementationFactory
          */
@@ -19254,17 +19542,17 @@ namespace GraphQL\Executor {
          * @param array<string, mixed>|null $variableValues
          *
          * @phpstan-param FieldResolver|null $fieldResolver
+         * @phpstan-param ExecutionOptions $options
          *
          * @api
          *
          * @throws \GraphQL\Error\InvariantViolation
          */
-        public static function execute(\GraphQL\Type\Schema $schema, \GraphQL\Language\AST\DocumentNode $documentNode, $rootValue = null, $contextValue = null, ?array $variableValues = null, ?string $operationName = null, ?callable $fieldResolver = null): \GraphQL\Executor\ExecutionResult
+        public static function execute(\GraphQL\Type\Schema $schema, \GraphQL\Language\AST\DocumentNode $documentNode, $rootValue = null, $contextValue = null, ?array $variableValues = null, ?string $operationName = null, ?callable $fieldResolver = null, array $options = []): \GraphQL\Executor\ExecutionResult
         {
         }
         /**
-         * Same as execute(), but requires promise adapter and returns a promise which is always
-         * fulfilled with an instance of ExecutionResult and never rejected.
+         * Same as execute(), but requires promise adapter and returns a promise which is always fulfilled with an instance of ExecutionResult and never rejected.
          *
          * Useful for async PHP platforms.
          *
@@ -19274,17 +19562,17 @@ namespace GraphQL\Executor {
          *
          * @phpstan-param FieldResolver|null $fieldResolver
          * @phpstan-param ArgsMapper|null $argsMapper
+         * @phpstan-param ExecutionOptions $options
          *
          * @api
          */
-        public static function promiseToExecute(\GraphQL\Executor\Promise\PromiseAdapter $promiseAdapter, \GraphQL\Type\Schema $schema, \GraphQL\Language\AST\DocumentNode $documentNode, $rootValue = null, $contextValue = null, ?array $variableValues = null, ?string $operationName = null, ?callable $fieldResolver = null, ?callable $argsMapper = null): \GraphQL\Executor\Promise\Promise
+        public static function promiseToExecute(\GraphQL\Executor\Promise\PromiseAdapter $promiseAdapter, \GraphQL\Type\Schema $schema, \GraphQL\Language\AST\DocumentNode $documentNode, $rootValue = null, $contextValue = null, ?array $variableValues = null, ?string $operationName = null, ?callable $fieldResolver = null, ?callable $argsMapper = null, array $options = []): \GraphQL\Executor\Promise\Promise
         {
         }
         /**
-         * If a resolve function is not given, then a default resolve behavior is used
-         * which takes the property of the root value of the same name as the field
-         * and returns it as the result, or if it's a function, returns the result
-         * of calling that function while passing along args and context.
+         * If a resolve function is not given, then a default resolve behavior is used.
+         * It takes the property of the root value of the same name as the field and returns it as the result.
+         * If that property is a function, it returns the result of calling that function while passing along args and context.
          *
          * @param mixed $objectLikeValue
          * @param array<string, mixed> $args
@@ -19308,7 +19596,10 @@ namespace GraphQL\Executor {
     }
     interface ExecutorImplementation
     {
-        /** Returns promise of {@link ExecutionResult}. Promise should always resolve, never reject. */
+        /**
+         * Returns promise of {@link ExecutionResult}.
+         * Promise should always resolve, never reject.
+         */
         public function doExecute(): \GraphQL\Executor\Promise\Promise;
     }
 }
@@ -19339,8 +19630,8 @@ namespace GraphQL\Executor\Promise {
          */
         public function convertThenable($thenable): \GraphQL\Executor\Promise\Promise;
         /**
-         * Accepts our Promise wrapper, extracts adopted promise out of it and executes actual `then` logic described
-         * in Promises/A+ specs. Then returns new wrapped instance of GraphQL\Executor\Promise\Promise.
+         * Accepts our Promise wrapper, extracts adopted promise out of it and executes actual `then` logic described in Promises/A+ specs.
+         * Then returns new wrapped instance of GraphQL\Executor\Promise\Promise.
          *
          * @phpstan-param Promise<covariant TAdopted> $promise
          *
@@ -19378,8 +19669,7 @@ namespace GraphQL\Executor\Promise {
          */
         public function createRejected(\Throwable $reason): \GraphQL\Executor\Promise\Promise;
         /**
-         * Given an iterable of promises (or values), returns a promise that is fulfilled when all the
-         * items in the iterable are fulfilled.
+         * Given an iterable of promises (or values), returns a promise that is fulfilled when all the items in the iterable are fulfilled.
          *
          * @param iterable<Promise|mixed> $promisesOrValues
          *
@@ -19517,6 +19807,17 @@ namespace GraphQL\Executor\Promise\Adapter {
         public function all(iterable $promisesOrValues): \GraphQL\Executor\Promise\Promise
         {
         }
+        /**
+         * @template TArgument
+         * @template TResult of \Amp\Promise<mixed>
+         *
+         * @param \Amp\Deferred<TResult> $deferred
+         * @param callable(TArgument): TResult $callback
+         * @param TArgument $argument
+         */
+        protected static function resolveWithCallable(\Amp\Deferred $deferred, callable $callback, $argument): void
+        {
+        }
     }
     /**
      * @implements \GraphQL\Executor\Promise\PromiseAdapter<\React\Promise\PromiseInterface<mixed>>
@@ -19574,8 +19875,7 @@ namespace GraphQL\Executor\Promise\Adapter {
         }
     }
     /**
-     * Allows changing order of field resolution even in sync environments
-     * (by leveraging queue of deferreds and promises).
+     * Allows changing order of field resolution even in sync environments (by leveraging queue of deferreds and promises).
      *
      * @implements \GraphQL\Executor\Promise\PromiseAdapter<SyncPromise>
      */
@@ -19704,11 +20004,9 @@ namespace GraphQL\Executor\Promise {
     /**
      * Convenience wrapper for promises represented by Promise Adapter.
      *
-     * The adopted promise is whatever the configured adapter produces (e.g.
-     * {@see \GraphQL\Executor\Promise\Adapter\SyncPromise}, a ReactPHP promise or an
-     * amphp Future). It is kept as a generic so the concrete platform type never has
-     * to be named in this class, which would otherwise require importing a class
-     * that may not exist for the installed platform.
+     * The adopted promise is whatever the configured adapter produces (e.g. {@see \GraphQL\Executor\Promise\Adapter\SyncPromise}, a ReactPHP promise or an amphp Future).
+     * It is kept as a generic so the concrete platform type never has to be named in this class.
+     * Naming it would require importing a class that may not exist for the installed platform.
      *
      * @template TAdopted = mixed
      */
@@ -19720,6 +20018,8 @@ namespace GraphQL\Executor\Promise {
          * @readonly
          */
         public $adoptedPromise;
+        /** @phpstan-var PromiseAdapter<TAdopted> */
+        protected \GraphQL\Executor\Promise\PromiseAdapter $adapter;
         /**
          * @phpstan-param TAdopted $adoptedPromise
          * @phpstan-param PromiseAdapter<TAdopted> $adapter
@@ -19738,6 +20038,7 @@ namespace GraphQL\Executor\Promise {
 namespace GraphQL\Executor {
     class PromiseExecutor implements \GraphQL\Executor\ExecutorImplementation
     {
+        protected \GraphQL\Executor\Promise\Promise $result;
         public function __construct(\GraphQL\Executor\Promise\Promise $result)
         {
         }
@@ -19749,6 +20050,7 @@ namespace GraphQL\Executor {
      * @phpstan-import-type FieldResolver from Executor
      * @phpstan-import-type Path from \GraphQL\Type\Definition\ResolveInfo
      * @phpstan-import-type ArgsMapper from Executor
+     * @phpstan-import-type ExecutionOptions from Executor
      *
      * @phpstan-type Fields \ArrayObject<string, \ArrayObject<int, \GraphQL\Language\AST\FieldNode>>
      */
@@ -19789,27 +20091,40 @@ namespace GraphQL\Executor {
          *
          * @phpstan-param FieldResolver $fieldResolver
          * @phpstan-param ArgsMapper $argsMapper
+         * @phpstan-param ExecutionOptions $options
          *
          * @throws \Exception
          */
-        public static function create(\GraphQL\Executor\Promise\PromiseAdapter $promiseAdapter, \GraphQL\Type\Schema $schema, \GraphQL\Language\AST\DocumentNode $documentNode, $rootValue, $contextValue, array $variableValues, ?string $operationName, callable $fieldResolver, ?callable $argsMapper = null): \GraphQL\Executor\ExecutorImplementation
+        public static function create(
+            \GraphQL\Executor\Promise\PromiseAdapter $promiseAdapter,
+            \GraphQL\Type\Schema $schema,
+            \GraphQL\Language\AST\DocumentNode $documentNode,
+            $rootValue,
+            $contextValue,
+            array $variableValues,
+            ?string $operationName,
+            callable $fieldResolver,
+            ?callable $argsMapper = null,
+            // TODO make non-optional in next major release
+            array $options = []
+        ): \GraphQL\Executor\ExecutorImplementation
         {
         }
         /**
-         * Constructs an ExecutionContext object from the arguments passed to execute,
-         * which we will pass throughout the other execution methods.
+         * Constructs an ExecutionContext object from the arguments passed to execute, which we will pass throughout the other execution methods.
          *
          * @param mixed $rootValue
          * @param mixed $contextValue
          * @param array<string, mixed> $rawVariableValues
          *
          * @phpstan-param FieldResolver $fieldResolver
+         * @phpstan-param ExecutionOptions $options
          *
          * @throws \Exception
          *
          * @return ExecutionContext|list<\GraphQL\Error\Error>
          */
-        protected static function buildExecutionContext(\GraphQL\Type\Schema $schema, \GraphQL\Language\AST\DocumentNode $documentNode, $rootValue, $contextValue, array $rawVariableValues, ?string $operationName, callable $fieldResolver, callable $argsMapper, \GraphQL\Executor\Promise\PromiseAdapter $promiseAdapter)
+        protected static function buildExecutionContext(\GraphQL\Type\Schema $schema, \GraphQL\Language\AST\DocumentNode $documentNode, $rootValue, $contextValue, array $rawVariableValues, ?string $operationName, callable $fieldResolver, callable $argsMapper, \GraphQL\Executor\Promise\PromiseAdapter $promiseAdapter, array $options = [])
         {
         }
         /**
@@ -19853,12 +20168,10 @@ namespace GraphQL\Executor {
         {
         }
         /**
-         * Given a selectionSet, adds all fields in that selection to
-         * the passed in map of fields, and returns it at the end.
+         * Given a selectionSet, adds all fields in that selection to the passed in map of fields, and returns it at the end.
          *
-         * CollectFields requires the "runtime type" of an object. For a field which
-         * returns an Interface or Union type, the "runtime type" will be the actual
-         * Object type returned by that field.
+         * CollectFields requires the "runtime type" of an object.
+         * For a field which returns an Interface or Union type, the "runtime type" will be the actual Object type returned by that field.
          *
          * @param \ArrayObject<string, true> $visitedFragmentNames
          *
@@ -19873,8 +20186,7 @@ namespace GraphQL\Executor {
         {
         }
         /**
-         * Determines if a field should be included based on the @include and @skip
-         * directives, where @skip has higher precedence than @include.
+         * Determines if a field should be included based on the @include and @skip directives, where @skip has higher precedence than @include.
          *
          * @param \GraphQL\Language\AST\FragmentSpreadNode|\GraphQL\Language\AST\FieldNode|\GraphQL\Language\AST\InlineFragmentNode $node
          *
@@ -19916,9 +20228,8 @@ namespace GraphQL\Executor {
         /**
          * Resolves the field on the given root value.
          *
-         * In particular, this figures out the value that the field returns
-         * by calling its resolve function, then calls completeValue to complete promises,
-         * serialize scalars, or execute the sub-selection-set for objects.
+         * In particular, this figures out the value that the field returns by calling its resolve function.
+         * It then calls completeValue to complete promises, serialize scalars, or execute the sub-selection-set for objects.
          *
          * @param mixed $rootValue
          * @param list<string|int> $path
@@ -19940,12 +20251,9 @@ namespace GraphQL\Executor {
         /**
          * This method looks up the field on the given type definition.
          *
-         * It has special casing for the two introspection fields, __schema
-         * and __typename. __typename is special because it can always be
-         * queried as a field, even in situations where no other fields
-         * are allowed, like on a Union. __schema could get automatically
-         * added to the query type, but that would require mutating type
-         * definitions, which would cause issues.
+         * It has special casing for the two introspection fields, __schema and __typename.
+         * __typename is special because it can always be queried as a field, even in situations where no other fields are allowed, like on a Union.
+         * __schema could get automatically added to the query type, but that would require mutating type definitions, which would cause issues.
          *
          * @throws \GraphQL\Error\InvariantViolation
          */
@@ -19967,8 +20275,7 @@ namespace GraphQL\Executor {
         {
         }
         /**
-         * This is a small wrapper around completeValue which detects and logs errors
-         * in the execution context.
+         * This is a small wrapper around completeValue which detects and logs errors in the execution context.
          *
          * @param \ArrayObject<int, \GraphQL\Language\AST\FieldNode> $fieldNodes
          * @param list<string|int> $path
@@ -19998,25 +20305,18 @@ namespace GraphQL\Executor {
         {
         }
         /**
-         * Implements the instructions for completeValue as defined in the
-         * "Field entries" section of the spec.
+         * Implements the instructions for completeValue as defined in the "Field entries" section of the spec.
          *
-         * If the field type is Non-Null, then this recursively completes the value
-         * for the inner type. It throws a field error if that completion returns null,
-         * as per the "Nullability" section of the spec.
+         * If the field type is Non-Null, then this recursively completes the value for the inner type.
+         * It throws a field error if that completion returns null, as per the "Nullability" section of the spec.
          *
-         * If the field type is a List, then this recursively completes the value
-         * for the inner type on each item in the list.
+         * If the field type is a List, then this recursively completes the value for the inner type on each item in the list.
          *
-         * If the field type is a Scalar or Enum, ensures the completed value is a legal
-         * value of the type by calling the `serialize` method of GraphQL type
-         * definition.
+         * If the field type is a Scalar or Enum, ensures the completed value is a legal value of the type by calling the `serialize` method of GraphQL type definition.
          *
-         * If the field is an abstract type, determine the runtime type of the value
-         * and then complete based on that type.
+         * If the field is an abstract type, determine the runtime type of the value and then complete based on that type.
          *
-         * Otherwise, the field type expects a sub-selection set, and will complete the
-         * value by evaluating all sub-selections.
+         * Otherwise, the field type expects a sub-selection set, and will complete the value by evaluating all sub-selections.
          *
          * @param \ArrayObject<int, \GraphQL\Language\AST\FieldNode> $fieldNodes
          * @param list<string|int> $path
@@ -20037,8 +20337,7 @@ namespace GraphQL\Executor {
         {
         }
         /**
-         * Only returns the value if it acts like a Promise, i.e. has a "then" function,
-         * otherwise returns null.
+         * Only returns the value if it acts like a Promise, i.e. has a "then" function, otherwise returns null.
          *
          * @param mixed $value
          */
@@ -20046,11 +20345,9 @@ namespace GraphQL\Executor {
         {
         }
         /**
-         * Similar to array_reduce(), however the reducing callback may return
-         * a Promise, in which case reduction will continue after each promise resolves.
+         * Similar to array_reduce(), however the reducing callback may return a Promise, in which case reduction will continue after each promise resolves.
          *
-         * If the callback does not return a Promise, then this function will also not
-         * return a Promise.
+         * If the callback does not return a Promise, then this function will also not return a Promise.
          *
          * @param array<mixed> $values
          * @param \GraphQL\Executor\Promise\Promise|mixed|null $initialValue
@@ -20090,8 +20387,7 @@ namespace GraphQL\Executor {
         {
         }
         /**
-         * Complete a value of an abstract type by determining the runtime object type
-         * of that value, then complete the value for that type.
+         * Complete a value of an abstract type by determining the runtime object type of that value, then complete the value for that type.
          *
          * @param \GraphQL\Type\Definition\AbstractType&\GraphQL\Type\Definition\Type $returnType
          * @param \ArrayObject<int, \GraphQL\Language\AST\FieldNode> $fieldNodes
@@ -20110,14 +20406,11 @@ namespace GraphQL\Executor {
         {
         }
         /**
-         * If a resolveType function is not given, then a default resolve behavior is
-         * used which attempts two strategies:.
+         * If a resolveType function is not given, then a default resolve behavior is used which attempts two strategies:.
          *
-         * First, See if the provided value has a `__typename` field defined, if so, use
-         * that value as name of the resolved type.
+         * First, See if the provided value has a `__typename` field defined, if so, use that value as name of the resolved type.
          *
-         * Otherwise, test each possible type for the abstract type by calling
-         * isTypeOf for the object being coerced, returning the first type that matches.
+         * Otherwise, test each possible type for the abstract type by calling isTypeOf for the object being coerced, returning the first type that matches.
          *
          * @param mixed|null $value
          * @param mixed|null $contextValue
@@ -20170,9 +20463,8 @@ namespace GraphQL\Executor {
         {
         }
         /**
-         * A memoized collection of relevant subfields with regard to the return
-         * type. Memoizing ensures the subfields are not repeatedly calculated, which
-         * saves overhead when resolving lists of values.
+         * A memoized collection of relevant subfields with regard to the return type.
+         * Memoizing ensures the subfields are not repeatedly calculated, which saves overhead when resolving lists of values.
          *
          * @param \ArrayObject<int, \GraphQL\Language\AST\FieldNode> $fieldNodes
          *
@@ -20215,8 +20507,7 @@ namespace GraphQL\Executor {
         {
         }
         /**
-         * Transform an associative array with Promises to a Promise which resolves to an
-         * associative array where all Promises were resolved.
+         * Transform an associative array with Promises to a Promise which resolves to an associative array where all Promises were resolved.
          *
          * @param array<string, \GraphQL\Executor\Promise\Promise|mixed> $assoc
          */
@@ -20233,10 +20524,17 @@ namespace GraphQL\Executor {
         protected function ensureValidRuntimeType($runtimeTypeOrName, \GraphQL\Type\Definition\AbstractType $returnType, \GraphQL\Type\Definition\ResolveInfo $info, $result): \GraphQL\Type\Definition\ObjectType
         {
         }
+        /**
+         * @param mixed $contextValue
+         *
+         * @return mixed
+         */
+        protected function maybeScopeContext($contextValue)
+        {
+        }
     }
     /**
-     * When the object passed as `$contextValue` to GraphQL execution implements this,
-     * its `clone()` method will be called before passing the context down to a field.
+     * When the object passed as `$contextValue` to GraphQL execution implements this, its `clone()` method will be called before passing the context down to a field.
      * This allows passing information to child fields in the query tree without affecting sibling or parent fields.
      */
     interface ScopedContext
@@ -20252,10 +20550,12 @@ namespace GraphQL\Executor {
      */
     class Values
     {
+        public const DEFAULT_MAX_ERRORS = 50;
+        protected const MAX_INVALID_VALUE_WIDTH = 1000;
         /**
-         * Prepares an object map of variables of the correct type based on the provided
-         * variable definitions and arbitrary input. If the input cannot be coerced
-         * to match the variable definitions, an Error will be thrown.
+         * Prepares an object map of variables of the correct type based on the provided variable definitions and arbitrary input.
+         * If the input cannot be coerced to match the variable definitions, the errors are returned in place of the values.
+         * Coercion aborts after $maxErrors errors and appends an error saying so.
          *
          * @param \GraphQL\Language\AST\NodeList<\GraphQL\Language\AST\VariableDefinitionNode> $varDefNodes
          * @param array<string, mixed> $rawVariableValues
@@ -20264,13 +20564,15 @@ namespace GraphQL\Executor {
          *
          * @return array{array<int, \GraphQL\Error\Error>, null}|array{null, array<string, mixed>}
          */
-        public static function getVariableValues(\GraphQL\Type\Schema $schema, \GraphQL\Language\AST\NodeList $varDefNodes, array $rawVariableValues): array
+        public static function getVariableValues(\GraphQL\Type\Schema $schema, \GraphQL\Language\AST\NodeList $varDefNodes, array $rawVariableValues, int $maxErrors = self::DEFAULT_MAX_ERRORS): array
+        {
+        }
+        protected static function tooManyErrors(): \GraphQL\Error\Error
         {
         }
         /**
-         * Prepares an object map of argument values given a directive definition
-         * and an AST node which may contain directives. Optionally also accepts a map
-         * of variable values.
+         * Prepares an object map of argument values given a directive definition and an AST node which may contain directives.
+         * Optionally also accepts a map of variable values.
          *
          * If the directive does not exist on the node, returns undefined.
          *
@@ -20286,8 +20588,7 @@ namespace GraphQL\Executor {
         {
         }
         /**
-         * Prepares an object map of argument values given a list of argument
-         * definitions and list of argument AST nodes.
+         * Prepares an object map of argument values given a list of argument definitions and list of argument AST nodes.
          *
          * @param \GraphQL\Type\Definition\FieldDefinition|\GraphQL\Type\Definition\Directive $def
          * @param \GraphQL\Language\AST\FieldNode|\GraphQL\Language\AST\DirectiveNode $node
@@ -20324,6 +20625,25 @@ namespace GraphQL {
      * @phpstan-import-type ArgsMapper from \GraphQL\Executor\Executor
      * @phpstan-import-type FieldResolver from \GraphQL\Executor\Executor
      *
+     * @phpstan-type RequestOptions array{
+     *   noLocation?: bool,
+     *   allowLegacySDLEmptyFields?: bool,
+     *   allowLegacySDLImplementsInterfaces?: bool,
+     *   experimentalFragmentVariables?: bool,
+     *   recursionLimit?: int<0, max>,
+     *   maxTokens?: int<1, max>|null,
+     *   maxErrors?: int,
+     *   maxFragmentWork?: int,
+     *   maxFieldComparisonWork?: int,
+     *   maxFieldConflicts?: int,
+     *   maxCoercionErrors?: int,
+     *   maxLookAheadFields?: int,
+     *   maxQueryComplexity?: int,
+     * }
+     *
+     * Combines the keys of ParserOptions in Parser, ValidationOptions in DocumentValidator and ExecutionOptions in Executor.
+     * Each step reads its own keys, so the steps must not share a key name.
+     *
      * @see \GraphQL\Tests\GraphQLTest
      */
     class GraphQL
@@ -20331,9 +20651,7 @@ namespace GraphQL {
         /**
          * Executes graphql query.
          *
-         * More sophisticated GraphQL servers, such as those which persist queries,
-         * may wish to separate the validation and execution phases to a static time
-         * tooling step, and a server runtime step.
+         * More sophisticated GraphQL servers, such as those which persist queries, may wish to separate the validation and execution phases to a static time tooling step, and a server runtime step.
          *
          * Available options:
          *
@@ -20342,31 +20660,27 @@ namespace GraphQL {
          * source:
          *    A GraphQL language formatted string representing the requested operation.
          * rootValue:
-         *    The value provided as the first argument to resolver functions on the top
-         *    level type (e.g. the query object type).
+         *    The value provided as the first argument to resolver functions on the top level type (e.g. the query object type).
          * contextValue:
-         *    The context value is provided as an argument to resolver functions after
-         *    field arguments. It is used to pass shared information useful at any point
-         *    during executing this query, for example the currently logged in user and
-         *    connections to databases or other services.
-         *    If the passed object implements the `ScopedContext` interface,
-         *    its `clone()` method will be called before passing the context down to a field.
+         *    The context value is provided as an argument to resolver functions after field arguments.
+         *    It is used to pass shared information useful at any point during executing this query, for example the currently logged in user and connections to databases or other services.
+         *    If the passed object implements the `ScopedContext` interface, its `clone()` method will be called before passing the context down to a field.
          *    This allows passing information to child fields in the query tree without affecting sibling or parent fields.
          * variableValues:
-         *    A mapping of variable name to runtime value to use for all variables
-         *    defined in the requestString.
+         *    A mapping of variable name to runtime value to use for all variables defined in the requestString.
          * operationName:
-         *    The name of the operation to use if requestString contains multiple
-         *    possible operations. Can be omitted if requestString contains only
-         *    one operation.
+         *    The name of the operation to use if requestString contains multiple possible operations.
+         *    Can be omitted if requestString contains only one operation.
          * fieldResolver:
          *    A resolver function to use when one is not provided by the schema.
-         *    If not provided, the default field resolver is used (which looks for a
-         *    value on the source value with the field's name).
+         *    If not provided, the default field resolver is used (which looks for a value on the source value with the field's name).
          * validationRules:
-         *    A set of rules for query validation step. Default value is all available rules.
-         *    Empty array would allow to skip query validation (may be convenient for persisted
-         *    queries which are validated before persisting and assumed valid during execution)
+         *    A set of rules for query validation step.
+         *    Default value is all available rules.
+         *    Empty array would allow to skip query validation.
+         *    This may be convenient for persisted queries which are validated before persisting and assumed valid during execution.
+         * executionOptions:
+         *    Options for parsing, validation and execution, see RequestOptions.
          *
          * @param string|\GraphQL\Language\AST\DocumentNode $source
          * @param mixed $rootValue
@@ -20374,12 +20688,14 @@ namespace GraphQL {
          * @param array<string, mixed>|null $variableValues
          * @param array<\GraphQL\Validator\Rules\ValidationRule>|null $validationRules
          *
+         * @phpstan-param RequestOptions $executionOptions
+         *
          * @api
          *
          * @throws \Exception
          * @throws \GraphQL\Error\InvariantViolation
          */
-        public static function executeQuery(\GraphQL\Type\Schema $schema, $source, $rootValue = null, $contextValue = null, ?array $variableValues = null, ?string $operationName = null, ?callable $fieldResolver = null, ?array $validationRules = null): \GraphQL\Executor\ExecutionResult
+        public static function executeQuery(\GraphQL\Type\Schema $schema, $source, $rootValue = null, $contextValue = null, ?array $variableValues = null, ?string $operationName = null, ?callable $fieldResolver = null, ?array $validationRules = null, array $executionOptions = []): \GraphQL\Executor\ExecutionResult
         {
         }
         /**
@@ -20392,11 +20708,31 @@ namespace GraphQL {
          * @param array<string, mixed>|null $variableValues
          * @param array<\GraphQL\Validator\Rules\ValidationRule>|null $validationRules Defaults to using all available rules
          *
+         * @phpstan-param RequestOptions $executionOptions
+         *
          * @api
          *
          * @throws \Exception
          */
-        public static function promiseToExecute(\GraphQL\Executor\Promise\PromiseAdapter $promiseAdapter, \GraphQL\Type\Schema $schema, $source, $rootValue = null, $context = null, ?array $variableValues = null, ?string $operationName = null, ?callable $fieldResolver = null, ?array $validationRules = null): \GraphQL\Executor\Promise\Promise
+        public static function promiseToExecute(\GraphQL\Executor\Promise\PromiseAdapter $promiseAdapter, \GraphQL\Type\Schema $schema, $source, $rootValue = null, $context = null, ?array $variableValues = null, ?string $operationName = null, ?callable $fieldResolver = null, ?array $validationRules = null, array $executionOptions = []): \GraphQL\Executor\Promise\Promise
+        {
+        }
+        /**
+         * @param list<\GraphQL\Validator\Rules\QueryComplexity> $complexityRules
+         *
+         * @phpstan-param RequestOptions $executionOptions
+         *
+         * @throws \GraphQL\Error\InvariantViolation
+         */
+        protected static function maxQueryComplexity(array $complexityRules, bool $hasComplexitySubclass, array $executionOptions): int
+        {
+        }
+        /**
+         * TODO remove with the QueryComplexity rule in v16.
+         *
+         * @param list<\GraphQL\Validator\Rules\QueryComplexity> $complexityRules
+         */
+        protected static function recordComplexity(array $complexityRules, int $complexity): void
         {
         }
         /**
@@ -20551,6 +20887,10 @@ namespace GraphQL\Language\AST {
         }
         /** @return array<string, mixed> */
         public function toArray(): array
+        {
+        }
+        /** @return array<string, mixed> */
+        protected static function recursiveToArray(\GraphQL\Language\AST\Node $node): array
         {
         }
     }
@@ -20764,8 +21104,7 @@ namespace GraphQL\Language\AST {
         public string $kind = \GraphQL\Language\AST\NodeKind::FRAGMENT_DEFINITION;
         public \GraphQL\Language\AST\NameNode $name;
         /**
-         * Note: fragment variable definitions are experimental and may be changed
-         * or removed in the future.
+         * Note: fragment variable definitions are experimental and may be changed or removed in the future.
          *
          * Thus, this property is the single exception where this is not always a NodeList but may be null.
          *
@@ -20899,8 +21238,7 @@ namespace GraphQL\Language\AST {
         public \GraphQL\Language\AST\NodeList $values;
     }
     /**
-     * Contains a range of UTF-8 character offsets and token references that
-     * identify the region of the source from which the AST derived.
+     * Contains a range of UTF-8 character offsets and token references that identify the region of the source from which the AST derived.
      *
      * @phpstan-type LocationArray array{start: int, end: int}
      */
@@ -21058,6 +21396,12 @@ namespace GraphQL\Language\AST {
      */
     class NodeList implements \ArrayAccess, \IteratorAggregate, \Countable
     {
+        /**
+         * @var array<Node|array>
+         *
+         * @phpstan-var array<T|array<string, mixed>>
+         */
+        protected array $nodes;
         /**
          * @param array<Node|array> $nodes
          *
@@ -21323,21 +21667,23 @@ namespace GraphQL\Language {
     class BlockString
     {
         /**
-         * Produces the value of a block string from its parsed raw value, similar to
-         * CoffeeScript's block string, Python's docstring trim or Ruby's strip_heredoc.
+         * Produces the value of a block string from its parsed raw value, similar to CoffeeScript's block string, Python's docstring trim or Ruby's strip_heredoc.
          *
          * This implements the GraphQL spec's BlockStringValue() static algorithm.
          */
         public static function dedentBlockStringLines(string $rawString): string
         {
         }
+        protected static function isBlank(string $str): bool
+        {
+        }
+        /** Indentation is ASCII, so counting bytes equals counting characters. */
         public static function getIndentation(string $value): int
         {
         }
         /**
-         * Print a block string in the indented block form by adding a leading and
-         * trailing blank line. However, if a block string starts with whitespace and is
-         * a single-line, adding a leading blank line would strip that whitespace.
+         * Print a block string in the indented block form by adding a leading and trailing blank line.
+         * However, if a block string starts with whitespace and is a single-line, adding a leading blank line would strip that whitespace.
          */
         public static function print(string $value, bool $minimize = false): string
         {
@@ -21376,8 +21722,7 @@ namespace GraphQL\Language {
     }
     /**
      * A lexer is a stateful stream generator, it returns the next token in the Source when advanced.
-     * Assuming the source is valid, the final returned token will be EOF,
-     * after which the lexer will repeatedly return the same EOF token whenever called.
+     * Assuming the source is valid, the final returned token will be EOF, after which the lexer will repeatedly return the same EOF token whenever called.
      *
      * Algorithm is O(N) both on memory and time.
      *
@@ -21387,6 +21732,30 @@ namespace GraphQL\Language {
      */
     class Lexer
     {
+        // https://spec.graphql.org/October2021/#sec-Punctuators
+        protected const TOKEN_BANG = 33;
+        protected const TOKEN_DOLLAR = 36;
+        protected const TOKEN_AMP = 38;
+        protected const TOKEN_PAREN_L = 40;
+        protected const TOKEN_PAREN_R = 41;
+        protected const TOKEN_DOT = 46;
+        protected const TOKEN_COLON = 58;
+        protected const TOKEN_EQUALS = 61;
+        protected const TOKEN_AT = 64;
+        protected const TOKEN_BRACKET_L = 91;
+        protected const TOKEN_BRACKET_R = 93;
+        protected const TOKEN_BRACE_L = 123;
+        protected const TOKEN_PIPE = 124;
+        protected const TOKEN_BRACE_R = 125;
+        /**
+         * Bytes that must be individually inspected while scanning a string body: the closing quote ("), the escape character (\), and all C0 control characters (0x00-0x1F) except TAB (0x09).
+         * TAB is a legal, unescaped SourceCharacter per the GraphQL spec and is scanned through like any other ordinary character.
+         */
+        protected const STRING_STOP_BYTES = "\"\\\x00\x01\x02\x03\x04\x05\x06\x07\x08\n\v\f\r\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f";
+        /** Like self::STRING_STOP_BYTES, but without the line terminators a block string holds as is. */
+        protected const BLOCK_STRING_STOP_BYTES = "\"\\\x00\x01\x02\x03\x04\x05\x06\x07\x08\v\f\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f";
+        /** Ignored single-byte characters that never start or end a line, so runs of them can be skipped in bulk. */
+        protected const HORIZONTAL_WHITESPACE_BYTES = "\t ,";
         public \GraphQL\Language\Source $source;
         /** @phpstan-var ParserOptions */
         public array $options;
@@ -21398,6 +21767,10 @@ namespace GraphQL\Language {
         public int $line = 1;
         /** The character offset at which the current line begins. */
         public int $lineStart = 0;
+        /** Current cursor position for UTF8 encoding of the source. */
+        protected int $position = 0;
+        /** Current cursor position for ASCII representation of the source. */
+        protected int $byteStreamPosition = 0;
         /** @phpstan-param ParserOptions $options */
         public function __construct(\GraphQL\Language\Source $source, array $options = [])
         {
@@ -21416,6 +21789,117 @@ namespace GraphQL\Language {
         public function lookahead(): \GraphQL\Language\Token
         {
         }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function readToken(\GraphQL\Language\Token $prev): \GraphQL\Language\Token
+        {
+        }
+        /** @throws \GraphQL\Error\SyntaxError */
+        protected function assertValidUTF8(): void
+        {
+        }
+        /** @throws \JsonException */
+        protected function unexpectedCharacterMessage(?int $code): string
+        {
+        }
+        /**
+         * Reads an alphanumeric + underscore name from the source.
+         *
+         * [_A-Za-z][_0-9A-Za-z]*
+         */
+        protected function readName(int $line, int $col, \GraphQL\Language\Token $prev): \GraphQL\Language\Token
+        {
+        }
+        /**
+         * Reads a number token from the source file, either a float or an int depending on whether a decimal point appears.
+         *
+         * Int:   -?(0|[1-9][0-9]*)
+         * Float: -?(0|[1-9][0-9]*)(\.[0-9]+)?((E|e)(+|-)?[0-9]+)?
+         *
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function readNumber(int $line, int $col, \GraphQL\Language\Token $prev): \GraphQL\Language\Token
+        {
+        }
+        /**
+         * Returns string with all digits + changes current string cursor position to point to the first char after digits.
+         *
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function readDigits(): string
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function readString(int $line, int $col, \GraphQL\Language\Token $prev): \GraphQL\Language\Token
+        {
+        }
+        /**
+         * Reads a block string token from the source file.
+         *
+         * """("?"?(\\"""|\\(?!=""")|[^"\\]))*"""
+         *
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function readBlockString(int $line, int $col, \GraphQL\Language\Token $prev): \GraphQL\Language\Token
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function assertValidStringCharacterCode(int $code, int $position): void
+        {
+        }
+        /** Reads from body starting at startPosition until it finds a non-whitespace or commented character, then places cursor to the position of that character. */
+        protected function positionAfterWhitespace(): void
+        {
+        }
+        /**
+         * Reads a comment token from the source file.
+         *
+         * #[\u0009\u0020-\uFFFF]*
+         */
+        protected function readComment(int $line, int $col, \GraphQL\Language\Token $prev): \GraphQL\Language\Token
+        {
+        }
+        /**
+         * Reads next UTF8Character from the byte stream, starting from $byteStreamPosition.
+         *
+         * @return array{string, int|null, int}
+         */
+        protected function readChar(bool $advance = false, ?int $byteStreamPosition = null): array
+        {
+        }
+        /**
+         * Reads next $numberOfChars UTF8 characters from the byte stream.
+         *
+         * @return array{string, int}
+         */
+        protected function readChars(int $charCount): array
+        {
+        }
+        /** Moves internal string cursor position. */
+        protected function moveStringCursor(int $positionOffset, int $byteStreamOffset): self
+        {
+        }
+    }
+    class LocationCheckpoint
+    {
+        public int $position;
+        public int $line;
+        public int $lineStartPosition;
+        public int $byteOffset;
+        public function __construct(int $position, int $line, int $lineStartPosition, int $byteOffset)
+        {
+        }
     }
     /**
      * Parses string containing GraphQL query language or [schema definition language](schema-definition-language.md) to Abstract Syntax Tree.
@@ -21425,7 +21909,8 @@ namespace GraphQL\Language {
      *   allowLegacySDLEmptyFields?: bool,
      *   allowLegacySDLImplementsInterfaces?: bool,
      *   experimentalFragmentVariables?: bool,
-     *   recursionLimit?: int<0, max>
+     *   recursionLimit?: int<0, max>,
+     *   maxTokens?: int<1, max>|null,
      * }
      *
      * - **noLocation**:
@@ -21445,7 +21930,8 @@ namespace GraphQL\Language {
      * - **experimentalFragmentVariables**:
      *   If enabled, the parser will understand and parse variable definitions contained in a fragment definition.
      *   They'll be represented in the `variableDefinitions` field of the FragmentDefinitionNode.
-     *   The syntax is identical to normal, query-defined variables. For example:
+     *   The syntax is identical to normal, query-defined variables.
+     *   For example:
      *
      *   ```graphql
      *   fragment A($var: Boolean = false) on T {
@@ -21458,7 +21944,15 @@ namespace GraphQL\Language {
      * - **recursionLimit**:
      *   Limits the depth of recursion during parsing to prevent stack overflows from deeply nested queries.
      *   The counter is shared across `parseSelectionSet`, `parseValueLiteral`, and `parseTypeReference`.
-     *   Defaults to 256. Set to 0 to disable the limit.
+     *   Defaults to 256.
+     *   Set to 0 to disable the limit.
+     *
+     * - **maxTokens**:
+     *   Parser CPU and memory usage scales linearly with the number of tokens in a document.
+     *   Parsing happens before validation, so even an invalid document can use a lot of resources.
+     *   Set this option to limit the number of tokens a document may contain.
+     *   Parsing then fails with a syntax error.
+     *   There is no limit by default.
      *
      * Those magic functions allow partial parsing:
      *
@@ -21556,8 +22050,7 @@ namespace GraphQL\Language {
          *
          * Throws `GraphQL\Error\SyntaxError` if a syntax error is encountered.
          *
-         * This is useful within tools that operate upon GraphQL Values directly and
-         * in isolation of complete GraphQL documents.
+         * This is useful within tools that operate upon GraphQL Values directly and in isolation of complete GraphQL documents.
          *
          * Consider providing the results to the utility function: `GraphQL\Utils\AST::valueFromAST()`.
          *
@@ -21580,8 +22073,7 @@ namespace GraphQL\Language {
          *
          * Throws `GraphQL\Error\SyntaxError` if a syntax error is encountered.
          *
-         * This is useful within tools that operate upon GraphQL Types directly and
-         * in isolation of complete GraphQL documents.
+         * This is useful within tools that operate upon GraphQL Types directly and in isolation of complete GraphQL documents.
          *
          * Consider providing the results to the utility function: `GraphQL\Utils\AST::typeFromAST()`.
          *
@@ -21612,6 +22104,15 @@ namespace GraphQL\Language {
         public static function __callStatic(string $name, array $arguments)
         {
         }
+        protected \GraphQL\Language\Lexer $lexer;
+        protected bool $noLocation;
+        protected bool $allowLegacySDLEmptyFields;
+        protected bool $allowLegacySDLImplementsInterfaces;
+        protected bool $experimentalFragmentVariables;
+        protected int $recursionDepth = 0;
+        protected int $recursionLimit;
+        protected int $tokenCount = 0;
+        protected ?int $maxTokens;
         /**
          * @param Source|string $source
          *
@@ -21620,9 +22121,595 @@ namespace GraphQL\Language {
         public function __construct($source, array $options = [])
         {
         }
+        /** Returns a location object, used to identify the place in the source that created a given parsed object. */
+        protected function loc(\GraphQL\Language\Token $startToken): ?\GraphQL\Language\AST\Location
+        {
+        }
+        /** @throws \GraphQL\Error\SyntaxError */
+        protected function increaseRecursionDepth(): void
+        {
+        }
+        /**
+         * Advances the lexer, counting the tokens of the document to enforce the maxTokens option.
+         *
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function advanceLexer(): void
+        {
+        }
+        /** Determines if the next token is of a given kind. */
+        protected function peek(string $kind): bool
+        {
+        }
+        /**
+         * If the next token is of the given kind, return true after advancing the parser.
+         * Otherwise, do not change the parser state and return false.
+         *
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function skip(string $kind): bool
+        {
+        }
+        /**
+         * If the next token is of the given kind, return that token after advancing the parser.
+         * Otherwise, do not change the parser state and return false.
+         *
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function expect(string $kind): \GraphQL\Language\Token
+        {
+        }
+        /**
+         * If the next token is a keyword with the given value, advance the lexer.
+         * Otherwise, throw an error.
+         *
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function expectKeyword(string $value): void
+        {
+        }
+        /**
+         * If the next token is a given keyword, return "true" after advancing the lexer.
+         * Otherwise, do not change the parser state and return "false".
+         *
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function expectOptionalKeyword(string $value): bool
+        {
+        }
+        protected function unexpected(?\GraphQL\Language\Token $atToken = null): \GraphQL\Error\SyntaxError
+        {
+        }
+        /**
+         * Returns a possibly empty list of parse nodes, determined by the parseFn.
+         * This list begins with a lex token of openKind and ends with a lex token of closeKind.
+         * Advances the parser to the next lex token after the closing token.
+         *
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         *
+         * @return \GraphQL\Language\AST\NodeList<\GraphQL\Language\AST\Node>
+         */
+        protected function any(string $openKind, callable $parseFn, string $closeKind): \GraphQL\Language\AST\NodeList
+        {
+        }
+        /**
+         * Returns a non-empty list of parse nodes, determined by the parseFn.
+         * This list begins with a lex token of openKind and ends with a lex token of closeKind.
+         * Advances the parser to the next lex token after the closing token.
+         *
+         * @template TNode of \GraphQL\Language\AST\Node
+         *
+         * @param callable(self): TNode $parseFn
+         *
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         *
+         * @return \GraphQL\Language\AST\NodeList<TNode>
+         */
+        protected function many(string $openKind, callable $parseFn, string $closeKind): \GraphQL\Language\AST\NodeList
+        {
+        }
+        /**
+         * Converts a name lex token into a name parse node.
+         *
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseName(): \GraphQL\Language\AST\NameNode
+        {
+        }
+        /**
+         * Implements the parsing rules in the Document section.
+         *
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseDocument(): \GraphQL\Language\AST\DocumentNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         *
+         * @return \GraphQL\Language\AST\DefinitionNode&\GraphQL\Language\AST\Node
+         */
+        protected function parseDefinition(): \GraphQL\Language\AST\DefinitionNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         *
+         * @return \GraphQL\Language\AST\ExecutableDefinitionNode&\GraphQL\Language\AST\Node
+         */
+        protected function parseExecutableDefinition(): \GraphQL\Language\AST\ExecutableDefinitionNode
+        {
+        }
+        // Implements the parsing rules in the Operations section.
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseOperationDefinition(): \GraphQL\Language\AST\OperationDefinitionNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseOperationType(): string
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         *
+         * @return \GraphQL\Language\AST\NodeList<\GraphQL\Language\AST\VariableDefinitionNode>
+         */
+        protected function parseVariableDefinitions(): \GraphQL\Language\AST\NodeList
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseVariableDefinition(): \GraphQL\Language\AST\VariableDefinitionNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseVariable(): \GraphQL\Language\AST\VariableNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseSelectionSet(): \GraphQL\Language\AST\SelectionSetNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         *
+         * @return \GraphQL\Language\AST\SelectionNode&\GraphQL\Language\AST\Node
+         */
+        protected function parseSelection(): \GraphQL\Language\AST\SelectionNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseField(): \GraphQL\Language\AST\FieldNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         *
+         * @return \GraphQL\Language\AST\NodeList<\GraphQL\Language\AST\ArgumentNode>
+         */
+        protected function parseArguments(bool $isConst): \GraphQL\Language\AST\NodeList
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseArgument(): \GraphQL\Language\AST\ArgumentNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseConstArgument(): \GraphQL\Language\AST\ArgumentNode
+        {
+        }
+        // Implements the parsing rules in the Fragments section.
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         *
+         * @return \GraphQL\Language\AST\FragmentSpreadNode|\GraphQL\Language\AST\InlineFragmentNode
+         */
+        protected function parseFragment(): \GraphQL\Language\AST\SelectionNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseFragmentDefinition(): \GraphQL\Language\AST\FragmentDefinitionNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseFragmentName(): \GraphQL\Language\AST\NameNode
+        {
+        }
+        // Implements the parsing rules in the Values section.
+        /**
+         * Value[Const] :
+         *   - [~Const] Variable
+         *   - IntValue
+         *   - FloatValue
+         *   - StringValue
+         *   - BooleanValue
+         *   - NullValue
+         *   - EnumValue
+         *   - ListValue[?Const]
+         *   - ObjectValue[?Const].
+         *
+         * BooleanValue : one of `true` `false`
+         *
+         * NullValue : `null`
+         *
+         * EnumValue : Name but not `true`, `false` or `null`
+         *
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         *
+         * @return \GraphQL\Language\AST\BooleanValueNode|\GraphQL\Language\AST\EnumValueNode|\GraphQL\Language\AST\FloatValueNode|\GraphQL\Language\AST\IntValueNode|\GraphQL\Language\AST\StringValueNode|\GraphQL\Language\AST\VariableNode|\GraphQL\Language\AST\ListValueNode|\GraphQL\Language\AST\ObjectValueNode|\GraphQL\Language\AST\NullValueNode
+         */
+        protected function parseValueLiteral(bool $isConst): \GraphQL\Language\AST\ValueNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseStringLiteral(): \GraphQL\Language\AST\StringValueNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseConstValue(): \GraphQL\Language\AST\ValueNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseVariableValue(): \GraphQL\Language\AST\ValueNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseArray(bool $isConst): \GraphQL\Language\AST\ListValueNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseObject(bool $isConst): \GraphQL\Language\AST\ObjectValueNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseObjectField(bool $isConst): \GraphQL\Language\AST\ObjectFieldNode
+        {
+        }
+        // Implements the parsing rules in the Directives section.
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         *
+         * @return \GraphQL\Language\AST\NodeList<\GraphQL\Language\AST\DirectiveNode>
+         */
+        protected function parseDirectives(bool $isConst): \GraphQL\Language\AST\NodeList
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseDirective(bool $isConst): \GraphQL\Language\AST\DirectiveNode
+        {
+        }
+        // Implements the parsing rules in the Types section.
+        /**
+         * Handles the Type: TypeName, ListType, and NonNullType parsing rules.
+         *
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         *
+         * @return \GraphQL\Language\AST\ListTypeNode|\GraphQL\Language\AST\NamedTypeNode|\GraphQL\Language\AST\NonNullTypeNode
+         */
+        protected function parseTypeReference(): \GraphQL\Language\AST\TypeNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseNamedType(): \GraphQL\Language\AST\NamedTypeNode
+        {
+        }
+        // Implements the parsing rules in the Type Definition section.
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         *
+         * @return \GraphQL\Language\AST\TypeSystemDefinitionNode&\GraphQL\Language\AST\Node
+         */
+        protected function parseTypeSystemDefinition(): \GraphQL\Language\AST\TypeSystemDefinitionNode
+        {
+        }
+        protected function peekDescription(): bool
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseDescription(): ?\GraphQL\Language\AST\StringValueNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseSchemaDefinition(): \GraphQL\Language\AST\SchemaDefinitionNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseOperationTypeDefinition(): \GraphQL\Language\AST\OperationTypeDefinitionNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseScalarTypeDefinition(): \GraphQL\Language\AST\ScalarTypeDefinitionNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseObjectTypeDefinition(): \GraphQL\Language\AST\ObjectTypeDefinitionNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         *
+         * @return \GraphQL\Language\AST\NodeList<\GraphQL\Language\AST\NamedTypeNode>
+         */
+        protected function parseImplementsInterfaces(): \GraphQL\Language\AST\NodeList
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         *
+         * @return \GraphQL\Language\AST\NodeList<\GraphQL\Language\AST\FieldDefinitionNode>
+         */
+        protected function parseFieldsDefinition(): \GraphQL\Language\AST\NodeList
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseFieldDefinition(): \GraphQL\Language\AST\FieldDefinitionNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         *
+         * @return \GraphQL\Language\AST\NodeList<\GraphQL\Language\AST\InputValueDefinitionNode>
+         */
+        protected function parseArgumentsDefinition(): \GraphQL\Language\AST\NodeList
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseInputValueDefinition(): \GraphQL\Language\AST\InputValueDefinitionNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseInterfaceTypeDefinition(): \GraphQL\Language\AST\InterfaceTypeDefinitionNode
+        {
+        }
+        /**
+         * UnionTypeDefinition :
+         *   - Description? union Name Directives[Const]? UnionMemberTypes?
+         *
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseUnionTypeDefinition(): \GraphQL\Language\AST\UnionTypeDefinitionNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         *
+         * @return \GraphQL\Language\AST\NodeList<\GraphQL\Language\AST\NamedTypeNode>
+         */
+        protected function parseUnionMemberTypes(): \GraphQL\Language\AST\NodeList
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseEnumTypeDefinition(): \GraphQL\Language\AST\EnumTypeDefinitionNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         *
+         * @return \GraphQL\Language\AST\NodeList<\GraphQL\Language\AST\EnumValueDefinitionNode>
+         */
+        protected function parseEnumValuesDefinition(): \GraphQL\Language\AST\NodeList
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseEnumValueDefinition(): \GraphQL\Language\AST\EnumValueDefinitionNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseInputObjectTypeDefinition(): \GraphQL\Language\AST\InputObjectTypeDefinitionNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         *
+         * @return \GraphQL\Language\AST\NodeList<\GraphQL\Language\AST\InputValueDefinitionNode>
+         */
+        protected function parseInputFieldsDefinition(): \GraphQL\Language\AST\NodeList
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         *
+         * @return \GraphQL\Language\AST\TypeSystemExtensionNode&\GraphQL\Language\AST\Node
+         */
+        protected function parseTypeSystemExtension(): \GraphQL\Language\AST\TypeSystemExtensionNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseSchemaTypeExtension(): \GraphQL\Language\AST\SchemaExtensionNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseScalarTypeExtension(): \GraphQL\Language\AST\ScalarTypeExtensionNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseObjectTypeExtension(): \GraphQL\Language\AST\ObjectTypeExtensionNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseInterfaceTypeExtension(): \GraphQL\Language\AST\InterfaceTypeExtensionNode
+        {
+        }
+        /**
+         * UnionTypeExtension :
+         *   - extend union Name Directives[Const]? UnionMemberTypes
+         *   - extend union Name Directives[Const].
+         *
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseUnionTypeExtension(): \GraphQL\Language\AST\UnionTypeExtensionNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseEnumTypeExtension(): \GraphQL\Language\AST\EnumTypeExtensionNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseInputObjectTypeExtension(): \GraphQL\Language\AST\InputObjectTypeExtensionNode
+        {
+        }
+        /**
+         * DirectiveDefinition :
+         *   - Description? directive @ Name ArgumentsDefinition? `repeatable`? on DirectiveLocations.
+         *
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseDirectiveDefinition(): \GraphQL\Language\AST\DirectiveDefinitionNode
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         *
+         * @return \GraphQL\Language\AST\NodeList<\GraphQL\Language\AST\NameNode>
+         */
+        protected function parseDirectiveLocations(): \GraphQL\Language\AST\NodeList
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Error\SyntaxError
+         */
+        protected function parseDirectiveLocation(): \GraphQL\Language\AST\NameNode
+        {
+        }
     }
     /**
-     * Prints AST to string. Capable of printing GraphQL queries and Type definition language.
+     * Prints AST to string.
+     * Capable of printing GraphQL queries and Type definition language.
      * Useful for pretty-printing queries or printing back AST for logging, documentation, etc.
      *
      * Usage example:
@@ -21730,10 +22817,7 @@ namespace GraphQL\Language {
         protected static function addDescription(?\GraphQL\Language\AST\StringValueNode $description, string $body): string
         {
         }
-        /**
-         * If maybeString is not null or empty, then wrap with start and end, otherwise
-         * print an empty string.
-         */
+        /** If maybeString is not null or empty, then wrap with start and end, otherwise print an empty string. */
         protected static function wrap(string $start, ?string $maybeString, string $end = ''): string
         {
         }
@@ -21751,19 +22835,45 @@ namespace GraphQL\Language {
         public int $length;
         public string $name;
         public \GraphQL\Language\SourceLocation $locationOffset;
+        protected const LOCATION_CHECKPOINT_INTERVAL = 1024;
+        protected const MAX_UTF8_BYTES_PER_CHARACTER = 4;
+        protected const LINE_TERMINATOR_PATTERN = "/\r\n|[\n\r]/";
+        protected ?string $checkpointedBody = null;
+        protected ?string $scrubbedInvalidBody = null;
+        protected int $scannedLength = 0;
+        /** @var non-empty-list<LocationCheckpoint> */
+        protected array $locationCheckpoints;
         /**
          * A representation of source input to GraphQL.
          *
-         * `name` and `locationOffset` are optional. They are useful for clients who
-         * store GraphQL documents in source files; for example, if the GraphQL input
-         * starts at line 40 in a file named Foo.graphql, it might be useful for name to
-         * be "Foo.graphql" and location to be `{ line: 40, column: 0 }`.
+         * `name` and `locationOffset` are optional.
+         * They are useful for clients who store GraphQL documents in source files.
+         * For example, if the GraphQL input starts at line 40 in a file named Foo.graphql, it might be useful for name to be "Foo.graphql" and location to be `{ line: 40, column: 0 }`.
          * line and column in locationOffset are 1-indexed
          */
         public function __construct(string $body, ?string $name = null, ?\GraphQL\Language\SourceLocation $location = null)
         {
         }
         public function getLocation(int $position): \GraphQL\Language\SourceLocation
+        {
+        }
+        /** Returns the text of the given 1-indexed line without its terminator, or null past the last line. */
+        public function getLine(int $line): ?string
+        {
+        }
+        protected function syncLocationStateWithBody(): void
+        {
+        }
+        protected function scannedBody(): string
+        {
+        }
+        protected function scrubWithQuestionMarks(string $body): string
+        {
+        }
+        protected function appendLocationCheckpoint(): void
+        {
+        }
+        protected function advanceLocation(\GraphQL\Language\LocationCheckpoint $from, int $characterCount): \GraphQL\Language\LocationCheckpoint
         {
         }
     }
@@ -21789,10 +22899,22 @@ namespace GraphQL\Language {
         }
     }
     /**
-     * Represents a range of characters represented by a lexical token
-     * within a Source.
+     * Represents a range of characters represented by a lexical token within a Source.
      *
      * @see \GraphQL\Tests\Language\TokenTest
+     *
+     * @phpstan-type SerializedToken array{
+     *   kind: string,
+     *   start: int,
+     *   end: int,
+     *   line: int,
+     *   column: int,
+     *   value: string|null,
+     *   prev?: Token|null,
+     *   next?: Token|null,
+     *   prevTokens?: list<Token>,
+     *   nextTokens?: list<Token>,
+     * }
      */
     class Token
     {
@@ -21831,16 +22953,42 @@ namespace GraphQL\Language {
         public int $column;
         public ?string $value;
         /**
-         * Tokens exist as nodes in a double-linked-list amongst all tokens
-         * including ignored tokens. <SOF> is always the first node and <EOF>
-         * the last.
+         * Tokens exist as nodes in a double-linked-list amongst all tokens including ignored tokens.
+         * <SOF> is always the first node and <EOF> the last.
          */
         public ?\GraphQL\Language\Token $prev;
         public ?\GraphQL\Language\Token $next = null;
+        /**
+         * Tokens listed by an outer token's serialization, which therefore omit their links.
+         *
+         * @var array<int, \WeakReference<Token>>
+         */
+        protected static array $pendingTokens = [];
         public function __construct(string $kind, int $start, int $end, int $line, int $column, ?\GraphQL\Language\Token $previous = null, ?string $value = null)
         {
         }
         public function getDescription(): string
+        {
+        }
+        /** @return SerializedToken */
+        public function __serialize(): array
+        {
+        }
+        /**
+         * A direct prev or next link is one-way, or comes from a document serialized before the token lists.
+         *
+         * @param SerializedToken $data
+         */
+        public function __unserialize(array $data): void
+        {
+        }
+        /**
+         * @param 'prev'|'next' $direction
+         * @param array<int, true> $seen
+         *
+         * @return list<Token>
+         */
+        protected function listPending(string $direction, array &$seen): array
         {
         }
         /**
@@ -21858,9 +23006,9 @@ namespace GraphQL\Language {
     /**
      * Utility for efficient AST traversal and modification.
      *
-     * `visit()` will walk through an AST using a depth first traversal, calling
-     * the visitor's enter function at each node in the traversal, and calling the
-     * leave function after visiting that node and all of its child nodes.
+     * `visit()` will walk through an AST using a depth first traversal.
+     * It calls the visitor's enter function at each node in the traversal.
+     * It calls the leave function after visiting that node and all of its child nodes.
      *
      * By returning different values from the `enter` and `leave` functions, the behavior of the visitor can be altered.
      *
@@ -21870,9 +23018,8 @@ namespace GraphQL\Language {
      * - `Visitor::removeNode()`: remove the current node
      * - return any other value: replace this node with the returned value
      *
-     * When using `visit()` to edit an AST, the original AST will not be modified, and
-     * a new version of the AST with the changes applied will be returned from the
-     * visit function.
+     * When using `visit()` to edit an AST, the original AST will not be modified.
+     * The visit function returns a new version of the AST with the changes applied.
      *
      * ```php
      * $editedAST = Visitor::visit($ast, [
@@ -21885,10 +23032,8 @@ namespace GraphQL\Language {
      * ]);
      * ```
      *
-     * Alternatively to providing `enter` and `leave` functions, a visitor can
-     * instead provide functions named the same as the [kinds of AST nodes](class-reference.md#graphqllanguageastnodekind),
-     * or enter/leave visitors at a named key, leading to four permutations of
-     * visitor API:
+     * Alternatively to providing `enter` and `leave` functions, a visitor can instead provide functions named the same as the [kinds of AST nodes](class-reference.md#graphqllanguageastnodekind), or enter/leave visitors at a named key.
+     * This leads to four permutations of visitor API:
      *
      * 1. Named visitors triggered when entering a node a specific kind.
      *
@@ -21900,8 +23045,7 @@ namespace GraphQL\Language {
      *    ]);
      *    ```
      *
-     * 2. Named visitors that trigger upon entering and leaving a node of
-     *    a specific kind.
+     * 2. Named visitors that trigger upon entering and leaving a node of a specific kind.
      *
      *    ```php
      *    Visitor::visit($ast, [
@@ -21955,8 +23099,7 @@ namespace GraphQL\Language {
     {
         public const VISITOR_KEYS = [\GraphQL\Language\AST\NodeKind::NAME => [], \GraphQL\Language\AST\NodeKind::DOCUMENT => ['definitions'], \GraphQL\Language\AST\NodeKind::OPERATION_DEFINITION => ['name', 'variableDefinitions', 'directives', 'selectionSet'], \GraphQL\Language\AST\NodeKind::VARIABLE_DEFINITION => ['variable', 'type', 'defaultValue', 'directives'], \GraphQL\Language\AST\NodeKind::VARIABLE => ['name'], \GraphQL\Language\AST\NodeKind::SELECTION_SET => ['selections'], \GraphQL\Language\AST\NodeKind::FIELD => ['alias', 'name', 'arguments', 'directives', 'selectionSet'], \GraphQL\Language\AST\NodeKind::ARGUMENT => ['name', 'value'], \GraphQL\Language\AST\NodeKind::FRAGMENT_SPREAD => ['name', 'directives'], \GraphQL\Language\AST\NodeKind::INLINE_FRAGMENT => ['typeCondition', 'directives', 'selectionSet'], \GraphQL\Language\AST\NodeKind::FRAGMENT_DEFINITION => [
             'name',
-            // Note: fragment variable definitions are experimental and may be changed
-            // or removed in the future.
+            // Note: fragment variable definitions are experimental and may be changed or removed in the future.
             'variableDefinitions',
             'typeCondition',
             'directives',
@@ -22010,6 +23153,14 @@ namespace GraphQL\Language {
          * @return VisitorArray
          */
         public static function visitInParallel(array $visitors): array
+        {
+        }
+        /**
+         * @phpstan-param array<int, VisitorArray> $visitors
+         *
+         * @return array<int, callable>
+         */
+        protected static function extractVisitFns(array $visitors, string $kind, bool $isLeaving): array
         {
         }
         /**
@@ -22100,9 +23251,7 @@ namespace GraphQL\Server {
     /**
      * Structure representing parsed HTTP parameters for GraphQL operation.
      *
-     * The properties in this class are not strictly typed, as this class
-     * is only meant to serve as an intermediary representation which is
-     * not yet validated.
+     * The properties in this class are not strictly typed, as this class is only meant to serve as an intermediary representation which is not yet validated.
      */
     class OperationParams
     {
@@ -22188,8 +23337,8 @@ namespace GraphQL\Server {
     }
     /**
      * Server configuration class.
-     * Could be passed directly to server constructor. List of options accepted by **create** method is
-     * [described in docs](executing-queries.md#server-configuration-options).
+     * Could be passed directly to server constructor.
+     * List of options accepted by **create** method is [described in docs](executing-queries.md#server-configuration-options).
      *
      * Usage example:
      *
@@ -22206,6 +23355,7 @@ namespace GraphQL\Server {
      * @phpstan-type ValidationRulesOption array<\GraphQL\Validator\Rules\ValidationRule>|null|callable(OperationParams $operation, \GraphQL\Language\AST\DocumentNode $doc, string $operationType): array<\GraphQL\Validator\Rules\ValidationRule>
      *
      * @phpstan-import-type ErrorsHandler from \GraphQL\Executor\ExecutionResult
+     * @phpstan-import-type RequestOptions from \GraphQL\GraphQL
      * @phpstan-import-type ErrorFormatter from \GraphQL\Executor\ExecutionResult
      *
      * @see \GraphQL\Tests\Server\ServerConfigTest
@@ -22213,8 +23363,7 @@ namespace GraphQL\Server {
     class ServerConfig
     {
         /**
-         * Converts an array of options to instance of ServerConfig
-         * (or just returns empty config when array is not passed).
+         * Converts an array of options to instance of ServerConfig (or just returns empty config when array is not passed).
          *
          * @param array<string, mixed> $config
          *
@@ -22225,6 +23374,46 @@ namespace GraphQL\Server {
         public static function create(array $config = []): self
         {
         }
+        protected ?\GraphQL\Type\Schema $schema = null;
+        /** @var mixed|callable(self, OperationParams, \GraphQL\Language\AST\DocumentNode): mixed|null */
+        protected $context;
+        /**
+         * @var mixed|callable
+         *
+         * @phpstan-var mixed|RootValueResolver
+         */
+        protected $rootValue;
+        /**
+         * @var callable|null
+         *
+         * @phpstan-var ErrorFormatter|null
+         */
+        protected $errorFormatter;
+        /**
+         * @var callable|null
+         *
+         * @phpstan-var ErrorsHandler|null
+         */
+        protected $errorsHandler;
+        protected int $debugFlag = \GraphQL\Error\DebugFlag::NONE;
+        protected bool $queryBatching = false;
+        /**
+         * @var array<\GraphQL\Validator\Rules\ValidationRule>|callable|null
+         *
+         * @phpstan-var ValidationRulesOption
+         */
+        protected $validationRules;
+        /** @var callable|null */
+        protected $fieldResolver;
+        protected ?\GraphQL\Executor\Promise\PromiseAdapter $promiseAdapter = null;
+        /** @phpstan-var RequestOptions */
+        protected array $executionOptions = [];
+        /**
+         * @var callable|null
+         *
+         * @phpstan-var PersistedQueryLoader|null
+         */
+        protected $persistedQueryLoader;
         /** @api */
         public function setSchema(\GraphQL\Type\Schema $schema): self
         {
@@ -22309,6 +23498,16 @@ namespace GraphQL\Server {
         public function setPromiseAdapter(\GraphQL\Executor\Promise\PromiseAdapter $promiseAdapter): self
         {
         }
+        /**
+         * Options for parsing, validation and execution, see RequestOptions in GraphQL.
+         *
+         * @phpstan-param RequestOptions $executionOptions
+         *
+         * @api
+         */
+        public function setExecutionOptions(array $executionOptions): self
+        {
+        }
         /** @return mixed|callable */
         public function getContext()
         {
@@ -22356,10 +23555,13 @@ namespace GraphQL\Server {
         public function getQueryBatching(): bool
         {
         }
+        /** @phpstan-return RequestOptions */
+        public function getExecutionOptions(): array
+        {
+        }
     }
     /**
-     * GraphQL server compatible with both: [express-graphql](https://github.com/graphql/express-graphql)
-     * and [Apollo Server](https://github.com/apollographql/graphql-server).
+     * GraphQL server compatible with both: [express-graphql](https://github.com/graphql/express-graphql) and [Apollo Server](https://github.com/apollographql/graphql-server).
      * Usage Example:.
      *
      *     $server = new StandardServer([
@@ -22398,11 +23600,9 @@ namespace GraphQL\Server {
          * Parses HTTP request, executes and emits response (using standard PHP `header` function and `echo`).
          *
          * When $parsedBody is not set, it uses PHP globals to parse a request.
-         * It is possible to implement request parsing elsewhere (e.g. using framework Request instance)
-         * and then pass it to the server.
+         * It is possible to implement request parsing elsewhere (e.g. using framework Request instance) and then pass it to the server.
          *
-         * See `executeRequest()` if you prefer to emit the response yourself
-         * (e.g. using the Response object of some framework).
+         * See `executeRequest()` if you prefer to emit the response yourself (e.g. using the Response object of some framework).
          *
          * @param OperationParams|array<OperationParams> $parsedBody
          *
@@ -22416,12 +23616,10 @@ namespace GraphQL\Server {
         {
         }
         /**
-         * Executes a GraphQL operation and returns an execution result
-         * (or promise when promise adapter is different from SyncPromiseAdapter).
+         * Executes a GraphQL operation and returns an execution result (or promise when promise adapter is different from SyncPromiseAdapter).
          *
          * When $parsedBody is not set, it uses PHP globals to parse a request.
-         * It is possible to implement request parsing elsewhere (e.g. using framework Request instance)
-         * and then pass it to the server.
+         * It is possible to implement request parsing elsewhere (e.g. using framework Request instance) and then pass it to the server.
          *
          * PSR-7 compatible method executePsrRequest() does exactly this.
          *
@@ -22441,8 +23639,7 @@ namespace GraphQL\Server {
         /**
          * Executes PSR-7 request and fulfills PSR-7 response.
          *
-         * See `executePsrRequest()` if you prefer to create response yourself
-         * (e.g. using specific JsonResponse instance of some framework).
+         * See `executePsrRequest()` if you prefer to create response yourself (e.g. using specific JsonResponse instance of some framework).
          *
          * @throws \Exception
          * @throws \InvalidArgumentException
@@ -22459,8 +23656,7 @@ namespace GraphQL\Server {
         {
         }
         /**
-         * Executes GraphQL operation and returns execution result
-         * (or promise when promise adapter is different from SyncPromiseAdapter).
+         * Executes GraphQL operation and returns execution result (or promise when promise adapter is different from SyncPromiseAdapter).
          *
          * @throws \Exception
          * @throws \JsonException
@@ -22504,6 +23700,8 @@ namespace GraphQL\Type\Definition {
         public $defaultValue;
         public ?string $description;
         public ?string $deprecationReason;
+        /** @var Type&InputType */
+        protected \GraphQL\Type\Definition\Type $type;
         public ?\GraphQL\Language\AST\InputValueDefinitionNode $astNode;
         /** @phpstan-var ArgumentConfig */
         public array $config;
@@ -22548,8 +23746,7 @@ namespace GraphQL\Type\Definition {
         /**
          * Serialize the given value to a Boolean.
          *
-         * The GraphQL spec leaves this up to the implementations, so we just do what
-         * PHP does natively to make this intuitive for developers.
+         * The GraphQL spec leaves this up to the implementations, so we just do what PHP does natively to make this intuitive for developers.
          */
         public function serialize($value): bool
         {
@@ -22718,7 +23915,8 @@ namespace GraphQL\Type\Definition {
      *     visible?: VisibilityFn|bool,
      *     deprecationReason?: string|null,
      *     astNode?: \GraphQL\Language\AST\FieldDefinitionNode|null,
-     *     complexity?: ComplexityFn|null
+     *     complexity?: ComplexityFn|null,
+     *     ...<string, mixed>,
      * }
      * @phpstan-type UnnamedFieldDefinitionConfig array{
      *     type: FieldType,
@@ -22729,7 +23927,8 @@ namespace GraphQL\Type\Definition {
      *     visible?: VisibilityFn|bool,
      *     deprecationReason?: string|null,
      *     astNode?: \GraphQL\Language\AST\FieldDefinitionNode|null,
-     *     complexity?: ComplexityFn|null
+     *     complexity?: ComplexityFn|null,
+     *     ...<string, mixed>,
      * }
      * @phpstan-type FieldsConfig iterable<mixed>|callable(): iterable<mixed>
      */
@@ -22784,6 +23983,8 @@ namespace GraphQL\Type\Definition {
          * @phpstan-var FieldDefinitionConfig
          */
         public array $config;
+        /** @var Type&OutputType */
+        protected \GraphQL\Type\Definition\Type $type;
         /** @param FieldDefinitionConfig $config */
         public function __construct(array $config)
         {
@@ -22898,6 +24099,8 @@ When expected as an input type, any string (such as `"4"`) or integer
         public $defaultValue;
         public ?string $description;
         public ?string $deprecationReason;
+        /** @var Type&InputType */
+        protected \GraphQL\Type\Definition\Type $type;
         public ?\GraphQL\Language\AST\InputValueDefinitionNode $astNode;
         /** @phpstan-var InputObjectFieldConfig */
         public array $config;
@@ -22929,11 +24132,9 @@ When expected as an input type, any string (such as `"4"`) or integer
     }
     class IntType extends \GraphQL\Type\Definition\ScalarType
     {
-        // As per the GraphQL Spec, Integers are only treated as valid when a valid
-        // 32-bit signed integer, providing the broadest support across platforms.
+        // As per the GraphQL Spec, Integers are only treated as valid when a valid 32-bit signed integer, providing the broadest support across platforms.
         //
-        // n.b. JavaScript's integers are safe between -(2^53 - 1) and 2^53 - 1 because
-        // they are internally represented as IEEE 754 doubles.
+        // n.b. JavaScript's integers are safe between -(2^53 - 1) and 2^53 - 1 because they are internally represented as IEEE 754 doubles.
         public const MAX_INT = 2147483647;
         public const MIN_INT = -2147483648;
         public string $name = \GraphQL\Type\Definition\Type::INT;
@@ -22972,6 +24173,14 @@ values. Int can represent values between -(2^31) and 2^31 - 1. ';
     class ListOfType extends \GraphQL\Type\Definition\Type implements \GraphQL\Type\Definition\WrappingType, \GraphQL\Type\Definition\OutputType, \GraphQL\Type\Definition\NullableType, \GraphQL\Type\Definition\InputType
     {
         /**
+         * @var Type|callable
+         *
+         * @phpstan-var OfType|callable(): OfType
+         *
+         * @readonly
+         */
+        protected $wrappedType;
+        /**
          * @param Type|callable $type
          *
          * @phpstan-param OfType|callable(): OfType $type
@@ -22991,10 +24200,42 @@ values. Int can represent values between -(2^31) and 2^31 - 1. ';
         }
     }
     /**
+     * Counts the fields, fragments and merged keys one look-ahead visits, see ResolveInfo::MAX_LOOK_AHEAD_FIELDS.
+     */
+    class LookAheadCounter
+    {
+        protected int $count = 0;
+        protected int $maxFields;
+        public function __construct(int $maxFields)
+        {
+        }
+        /** @throws \GraphQL\Error\Error */
+        public function countVisit(): void
+        {
+        }
+        /**
+         * Counts every entry of a reused selection, an array with an integer first key as one.
+         * Only argument values have integer keys, GraphQL names are never numeric.
+         *
+         * @param array<mixed> $selection
+         *
+         * @throws \GraphQL\Error\Error
+         */
+        public function countSelection(array $selection): void
+        {
+        }
+    }
+    /**
      * @phpstan-type WrappedType (NullableType&Type)|callable():(NullableType&Type)
      */
     class NonNull extends \GraphQL\Type\Definition\Type implements \GraphQL\Type\Definition\WrappingType, \GraphQL\Type\Definition\OutputType, \GraphQL\Type\Definition\InputType
     {
+        /**
+         * @var Type|callable
+         *
+         * @phpstan-var WrappedType
+         */
+        protected $wrappedType;
         /**
          * @param Type|callable $type
          *
@@ -23062,14 +24303,40 @@ values. Int can represent values between -(2^31) and 2^31 - 1. ';
      * @phpstan-type QueryPlanOptions array{
      *   groupImplementorFields?: bool,
      * }
+     * @phpstan-type QueryPlanConstructorOptions array{
+     *   groupImplementorFields?: bool,
+     *   maxLookAheadFields?: int,
+     * }
+     * @phpstan-type AnalyzedFragment array{array<mixed>, array<string, mixed>}
      */
     class QueryPlan
     {
         /**
+         * Map from type names to a list of fields referenced of that type.
+         *
+         * @var array<string, array<string, true>>
+         */
+        protected array $typeToFields = [];
+        /** @var array<string, true> */
+        protected array $referencedTypes = [];
+        /** @var array<string, true> */
+        protected array $referencedFields = [];
+        protected \GraphQL\Type\Schema $schema;
+        /** @var array<string, mixed> */
+        protected array $queryPlan = [];
+        /** @var array<string, mixed> */
+        protected array $variableValues;
+        /** @var array<string, \GraphQL\Language\AST\FragmentDefinitionNode> */
+        protected array $fragments;
+        protected bool $groupImplementorFields;
+        /** @var array<string, AnalyzedFragment> */
+        protected array $analyzedFragments = [];
+        protected \GraphQL\Type\Definition\LookAheadCounter $counter;
+        /**
          * @param iterable<\GraphQL\Language\AST\FieldNode> $fieldNodes
          * @param array<string, mixed> $variableValues
          * @param array<string, \GraphQL\Language\AST\FragmentDefinitionNode> $fragments
-         * @param QueryPlanOptions $options
+         * @param QueryPlanConstructorOptions $options
          *
          * @throws \Exception
          * @throws \GraphQL\Error\Error
@@ -23108,18 +24375,146 @@ values. Int can represent values between -(2^31) and 2^31 - 1. ';
         public function subFields(string $typename): array
         {
         }
+        /**
+         * @param iterable<\GraphQL\Language\AST\FieldNode> $fieldNodes
+         *
+         * @throws \Exception
+         * @throws \GraphQL\Error\Error
+         * @throws \GraphQL\Error\InvariantViolation
+         */
+        protected function analyzeQueryPlan(\GraphQL\Type\Definition\ObjectType $parentType, iterable $fieldNodes): void
+        {
+        }
+        /**
+         * @param Type&NamedType $parentType
+         * @param array<string, mixed> $implementors
+         * @param array<string, true> $enclosingTypeNames types that the fields of this fragment selection merge into
+         *
+         * @throws \Exception
+         * @throws \GraphQL\Error\Error
+         * @throws \GraphQL\Error\InvariantViolation
+         *
+         * @return array<mixed>
+         */
+        protected function analyzeSelectionSet(\GraphQL\Language\AST\SelectionSetNode $selectionSet, \GraphQL\Type\Definition\Type $parentType, array &$implementors, array $enclosingTypeNames): array
+        {
+        }
+        /**
+         * @param array<string, true> $typeNames
+         * @param array<mixed> $fields
+         *
+         * @throws \GraphQL\Error\Error
+         */
+        protected function referenceFields(array $typeNames, array $fields): void
+        {
+        }
+        /**
+         * @param Type&NamedType $parentType
+         * @param Type&NamedType $type
+         * @param array<string, true> $enclosingTypeNames
+         *
+         * @throws \GraphQL\Error\Error
+         *
+         * @return array<string, true>
+         */
+        protected function fragmentEnclosingTypeNames(\GraphQL\Type\Definition\Type $parentType, \GraphQL\Type\Definition\Type $type, array $enclosingTypeNames): array
+        {
+        }
+        /**
+         * @param array<string, true> $enclosingTypeNames
+         *
+         * @throws \Exception
+         * @throws \GraphQL\Error\Error
+         *
+         * @return AnalyzedFragment
+         */
+        protected function analyzeFragment(\GraphQL\Type\Definition\Type $type, \GraphQL\Language\AST\FragmentDefinitionNode $fragment, array $enclosingTypeNames): array
+        {
+        }
+        /**
+         * @param array<string, mixed> $implementors
+         * @param array<string, true> $enclosingTypeNames
+         *
+         * @throws \Exception
+         * @throws \GraphQL\Error\Error
+         *
+         * @return array<mixed>
+         */
+        protected function analyzeSubFields(\GraphQL\Type\Definition\Type $type, \GraphQL\Language\AST\SelectionSetNode $selectionSet, array &$implementors = [], array $enclosingTypeNames = []): array
+        {
+        }
+        /**
+         * @param Type&NamedType $parentType
+         * @param Type&NamedType $type
+         * @param array<mixed> $fields
+         * @param array<mixed> $subfields
+         * @param array<string, mixed> $implementors
+         *
+         * @throws \GraphQL\Error\Error
+         */
+        protected function mergeFields(\GraphQL\Type\Definition\Type $parentType, \GraphQL\Type\Definition\Type $type, array &$fields, array $subfields, array &$implementors): void
+        {
+        }
+        /**
+         * @param Type&NamedType $parentType
+         * @param Type&NamedType $type
+         */
+        protected function groupsAsImplementor(\GraphQL\Type\Definition\Type $parentType, \GraphQL\Type\Definition\Type $type): bool
+        {
+        }
+        /**
+         * Merges implementors collected within a fragment on an abstract type into the current selection.
+         *
+         * @param Type&NamedType $parentType
+         * @param array<mixed> $fields
+         * @param array<string, mixed> $subImplementors
+         * @param array<string, mixed> $implementors
+         *
+         * @throws \GraphQL\Error\Error
+         * @throws \GraphQL\Error\InvariantViolation
+         */
+        protected function mergeSubImplementors(\GraphQL\Type\Definition\Type $parentType, array &$fields, array $subImplementors, array &$implementors): void
+        {
+        }
+        /**
+         * Merges $array2 into $array1 recursively, visiting only $array2.
+         * Unlike array_merge_recursive, a non-array value replaces the other side, lists merge by index, and field arguments merge by name only.
+         *
+         * @see https://stackoverflow.com/a/25712428
+         *
+         * @param array<mixed> $array1
+         * @param array<mixed> $array2
+         *
+         * @throws \GraphQL\Error\Error
+         */
+        protected function arrayMergeDeep(array &$array1, array $array2, bool $array2Wins = true): void
+        {
+        }
     }
     /**
      * Structure containing information useful for field resolution process.
      *
-     * Passed as 4th argument to every field resolver. See [docs on field resolving (data fetching)](data-fetching.md).
+     * Passed as 4th argument to every field resolver.
+     * See [docs on field resolving (data fetching)](data-fetching.md).
      *
      * @phpstan-import-type QueryPlanOptions from QueryPlan
      *
      * @phpstan-type Path list<string|int>
+     * @phpstan-type ResolveInfoOptions array{
+     *   maxLookAheadFields?: int,
+     * }
      */
     class ResolveInfo
     {
+        /**
+         * How many fields, fragments and merged keys a look-ahead helper visits at most before it throws.
+         *
+         * @api
+         */
+        public const MAX_LOOK_AHEAD_FIELDS = 100000;
+        protected const FIELD_MAP = 'field map';
+        protected const ALIAS_MAP = 'alias map';
+        protected const ALIAS_INFO = 'alias info';
         /**
          * The definition of the field being resolved.
          *
@@ -23153,7 +24548,8 @@ values. Int can represent values between -(2^31) and 2^31 - 1. ';
          */
         public \GraphQL\Type\Definition\ObjectType $parentType;
         /**
-         * Path to this field from the very root value. When fields are aliased, the path includes aliases.
+         * Path to this field from the very root value.
+         * When fields are aliased, the path includes aliases.
          *
          * @api
          *
@@ -23163,7 +24559,8 @@ values. Int can represent values between -(2^31) and 2^31 - 1. ';
          */
         public array $path;
         /**
-         * Path to this field from the very root value. This will never include aliases.
+         * Path to this field from the very root value.
+         * This will never include aliases.
          *
          * @api
          *
@@ -23209,17 +24606,50 @@ values. Int can represent values between -(2^31) and 2^31 - 1. ';
          */
         public array $variableValues = [];
         /**
+         * The variables as the client provided them, before coercion.
+         *
+         * Unvalidated client input that may include undeclared variables, so use $variableValues or the field arguments for decisions.
+         * Null when the executor did not provide them.
+         *
+         * @api
+         *
+         * @var array<string, mixed>|null
+         */
+        public ?array $rawVariableValues = null;
+        /**
+         * How many fields, fragments and merged keys a look-ahead visits at most before it throws.
+         *
+         * @api
+         */
+        public int $maxLookAheadFields;
+        /**
          * @param \ArrayObject<int, \GraphQL\Language\AST\FieldNode> $fieldNodes
          * @param list<string|int> $path
          * @param array<string, \GraphQL\Language\AST\FragmentDefinitionNode> $fragments
          * @param mixed|null $rootValue
          * @param array<string, mixed> $variableValues
          * @param list<string|int> $unaliasedPath
+         * @param array<string, mixed>|null $rawVariableValues
          *
          * @phpstan-param Path $path
          * @phpstan-param Path $unaliasedPath
+         * @phpstan-param ResolveInfoOptions $options
          */
-        public function __construct(\GraphQL\Type\Definition\FieldDefinition $fieldDefinition, \ArrayObject $fieldNodes, \GraphQL\Type\Definition\ObjectType $parentType, array $path, \GraphQL\Type\Schema $schema, array $fragments, $rootValue, \GraphQL\Language\AST\OperationDefinitionNode $operation, array $variableValues, array $unaliasedPath = [])
+        public function __construct(
+            \GraphQL\Type\Definition\FieldDefinition $fieldDefinition,
+            \ArrayObject $fieldNodes,
+            \GraphQL\Type\Definition\ObjectType $parentType,
+            array $path,
+            \GraphQL\Type\Schema $schema,
+            array $fragments,
+            $rootValue,
+            \GraphQL\Language\AST\OperationDefinitionNode $operation,
+            array $variableValues,
+            array $unaliasedPath = [],
+            ?array $rawVariableValues = null,
+            // TODO make non-optional and move after $variableValues in next major release
+            array $options = []
+        )
         {
         }
         /**
@@ -23238,8 +24668,7 @@ values. Int can represent values between -(2^31) and 2^31 - 1. ';
          *   }
          * }
          *
-         * Given this ResolveInfo instance is a part of root field resolution, and $depth === 1,
-         * this method will return:
+         * Given this ResolveInfo instance is a part of root field resolution, and $depth === 1, this method will return:
          * [
          *     'id' => true,
          *     'nested' => [
@@ -23252,6 +24681,8 @@ values. Int can represent values between -(2^31) and 2^31 - 1. ';
          * Use it with care for fields of interface and union types.
          *
          * @param int $depth How many levels to include in the output beyond the first
+         *
+         * @throws \GraphQL\Error\Error when the look-ahead visits more fields, fragments and merged keys than the maxLookAheadFields execution option, self::MAX_LOOK_AHEAD_FIELDS by default
          *
          * @return array<string, mixed>
          *
@@ -23267,8 +24698,10 @@ values. Int can represent values between -(2^31) and 2^31 - 1. ';
          * For each of those selections, you can find the following keys:
          * - "args" contains the passed arguments for this field/alias (not on an union inline fragment)
          * - "type" contains the related Type instance found (will be the same for all aliases of a field)
-         * - "selectionSet" contains potential nested fields of this field/alias (only on ObjectType). The structure is recursive from here.
-         * - "unions" contains potential object types contained in an UnionType (only on UnionType). The structure is recursive from here and will go through the selectionSet of the object types.
+         * - "selectionSet" contains potential nested fields of this field/alias (only on ObjectType).
+         *   The structure is recursive from here.
+         * - "unions" contains potential object types contained in an UnionType (only on UnionType).
+         *   The structure is recursive from here and will go through the selectionSet of the object types.
          *
          * Example:
          * {
@@ -23292,10 +24725,7 @@ values. Int can represent values between -(2^31) and 2^31 - 1. ';
          *   }
          * }
          *
-         * Given this ResolveInfo instance is a part of root field resolution,
-         * $depth === 1,
-         * and fields "nested" represents an ObjectType named "Nested",
-         * this method will return:
+         * Given this ResolveInfo instance is a part of root field resolution, $depth === 1, and fields "nested" represents an ObjectType named "Nested", this method will return:
          * [
          *     'id' => [
          *         'id' => [
@@ -23379,7 +24809,7 @@ values. Int can represent values between -(2^31) and 2^31 - 1. ';
          * @param int $depth How many levels to include in the output beyond the first
          *
          * @throws \Exception
-         * @throws \GraphQL\Error\Error
+         * @throws \GraphQL\Error\Error when the look-ahead visits more fields, fragments and merged keys than the maxLookAheadFields execution option, self::MAX_LOOK_AHEAD_FIELDS by default
          * @throws \GraphQL\Error\InvariantViolation
          *
          * @return array<string, mixed>
@@ -23393,10 +24823,68 @@ values. Int can represent values between -(2^31) and 2^31 - 1. ';
          * @param QueryPlanOptions $options
          *
          * @throws \Exception
-         * @throws \GraphQL\Error\Error
+         * @throws \GraphQL\Error\Error when the look-ahead visits more fields, fragments and merged keys than the maxLookAheadFields execution option, self::MAX_LOOK_AHEAD_FIELDS by default
          * @throws \GraphQL\Error\InvariantViolation
          */
         public function lookAhead(array $options = []): \GraphQL\Type\Definition\QueryPlan
+        {
+        }
+        /**
+         * @param array<string, array<int, array<string, mixed>>> $foldedFragments
+         *
+         * @throws \GraphQL\Error\Error
+         *
+         * @return array<string, mixed>
+         */
+        protected function foldSelectionSet(\GraphQL\Language\AST\SelectionSetNode $selectionSet, int $descend, array &$foldedFragments, \GraphQL\Type\Definition\LookAheadCounter $counter): array
+        {
+        }
+        /**
+         * @param array<string, array<int, array<string, mixed>>> $foldedFragments
+         * @param array<int, array<string, mixed>> $argumentValues
+         *
+         * @throws \Exception
+         * @throws \GraphQL\Error\Error
+         * @throws \GraphQL\Error\InvariantViolation
+         *
+         * @return array<string, mixed>
+         */
+        protected function foldSelectionWithAlias(\GraphQL\Language\AST\SelectionSetNode $selectionSet, int $descend, \GraphQL\Type\Definition\Type $parentType, array &$foldedFragments, array &$argumentValues, \GraphQL\Type\Definition\LookAheadCounter $counter): array
+        {
+        }
+        /**
+         * Merges $additions into $selections, keeping a subtree over a leaf.
+         *
+         * @param array<string, mixed> $selections
+         * @param array<string, mixed> $additions
+         *
+         * @throws \GraphQL\Error\Error
+         */
+        protected function mergeFieldSelections(array &$selections, array $additions, \GraphQL\Type\Definition\LookAheadCounter $counter): void
+        {
+        }
+        /**
+         * Merges $additions into $selections like array_replace_recursive(), but merges arguments by name only.
+         *
+         * @param array<mixed> $selections
+         * @param array<mixed> $additions
+         * @param self::FIELD_MAP|self::ALIAS_MAP|self::ALIAS_INFO $level
+         *
+         * @throws \GraphQL\Error\Error
+         */
+        protected function mergeAliasSelections(array &$selections, array $additions, bool $additionsWin, \GraphQL\Type\Definition\LookAheadCounter $counter, string $level = self::FIELD_MAP): void
+        {
+        }
+        /**
+         * A union member entry sits among aliases and holds a field map under selectionSet.
+         *
+         * @param array<mixed> $selection
+         * @param array-key $key
+         * @param self::FIELD_MAP|self::ALIAS_MAP|self::ALIAS_INFO $level
+         *
+         * @return self::FIELD_MAP|self::ALIAS_MAP|self::ALIAS_INFO
+         */
+        protected static function nestedLevel(array $selection, $key, string $level): string
         {
         }
     }
@@ -23441,6 +24929,13 @@ represent free-form human-readable text.';
      */
     class UnresolvedFieldDefinition
     {
+        protected string $name;
+        /**
+         * @var callable
+         *
+         * @phpstan-var DefinitionResolver
+         */
+        protected $definitionResolver;
         /** @param DefinitionResolver $definitionResolver */
         public function __construct(string $name, callable $definitionResolver)
         {
@@ -23458,6 +24953,7 @@ namespace GraphQL\Type {
      * @phpstan-type IntrospectionOptions array{
      *     descriptions?: bool,
      *     directiveIsRepeatable?: bool,
+     *     includeDeprecated?: bool,
      *     schemaDescription?: bool,
      *     specifiedByURL?: bool,
      *     typeIsOneOf?: bool,
@@ -23470,6 +24966,9 @@ namespace GraphQL\Type {
      * - directiveIsRepeatable
      *   Include field `isRepeatable` for directives?
      *   Default: false
+     * - includeDeprecated
+     *   Include deprecated fields/args/enum values/input fields and related indicators (isDeprecated/deprecationReason) in the introspection query
+     *   Default: true
      * - schemaDescription
      *   Include `description` on the schema?
      *   Default: false
@@ -23480,6 +24979,7 @@ namespace GraphQL\Type {
      *   Include field `isOneOf` for types?
      *   Default: false
      *
+     * @see https://graphql-ruby.org/api-doc/1.12.1/GraphQL/Introspection.html
      * @see \GraphQL\Tests\Type\IntrospectionTest
      */
     class Introspection
@@ -23509,11 +25009,10 @@ namespace GraphQL\Type {
         /**
          * Build an introspection query from a Schema.
          *
-         * Introspection is useful for utilities that care about type and field
-         * relationships, but do not need to traverse through those relationships.
+         * Introspection is useful for utilities that care about type and field relationships, but do not need to traverse through those relationships.
          *
-         * This is the inverse of BuildClientSchema::build(). The primary use case is
-         * outside the server context, for instance when doing schema comparisons.
+         * This is the inverse of BuildClientSchema::build().
+         * The primary use case is outside the server context, for instance when doing schema comparisons.
          *
          * @param IntrospectionOptions $options
          *
@@ -23576,8 +25075,7 @@ namespace GraphQL\Type {
     /**
      * Configuration options for schema construction.
      *
-     * The options accepted by the **create** method are described
-     * in the [schema definition docs](schema-definition.md#configuration-options).
+     * The options accepted by the **create** method are described in the [schema definition docs](schema-definition.md#configuration-options).
      *
      * Usage example:
      *
@@ -23624,10 +25122,8 @@ namespace GraphQL\Type {
         /**
          * Replacements for built-in scalar types, keyed by their name.
          *
-         * When null, they are discovered by scanning **types**, which requires
-         * resolving it fully even when it is given as a lazy callable.
-         * Pass replacement scalars explicitly (or an empty array for none)
-         * to skip the scan and keep lazy type loading lazy.
+         * When null, they are discovered by scanning **types**, which requires resolving it fully even when it is given as a lazy callable.
+         * Pass replacement scalars explicitly (or an empty array for none) to skip the scan and keep lazy type loading lazy.
          *
          * @var array<string, \GraphQL\Type\Definition\ScalarType>|null
          */
@@ -23645,8 +25141,7 @@ namespace GraphQL\Type {
         /** @var array<\GraphQL\Language\AST\SchemaExtensionNode> */
         public array $extensionASTNodes = [];
         /**
-         * Converts an array of options to instance of SchemaConfig
-         * (or just returns empty config when array is not passed).
+         * Converts an array of options to instance of SchemaConfig (or just returns empty config when array is not passed).
          *
          * @phpstan-param SchemaConfigOptions $options
          *
@@ -23748,8 +25243,8 @@ namespace GraphQL\Type {
         {
         }
         /**
-         * Deeper validation (that each override is a ScalarType named after a built-in scalar)
-         * runs during schema validation, see SchemaValidationContext::validateScalarOverrides().
+         * Deeper validation (that each override is a ScalarType named after a built-in scalar) runs during schema validation.
+         * See SchemaValidationContext::validateScalarOverrides().
          *
          * @param array<\GraphQL\Type\Definition\ScalarType>|null $scalarOverrides
          *
@@ -23823,6 +25318,10 @@ namespace GraphQL\Type {
     }
     class SchemaValidationContext
     {
+        /** @var list<\GraphQL\Error\Error> */
+        protected array $errors = [];
+        protected \GraphQL\Type\Schema $schema;
+        protected \GraphQL\Type\Validation\InputObjectCircularRefs $inputObjectCircularRefs;
         public function __construct(\GraphQL\Type\Schema $schema)
         {
         }
@@ -23840,6 +25339,9 @@ namespace GraphQL\Type {
         public function reportError(string $message, $nodes = null): void
         {
         }
+        protected function addError(\GraphQL\Error\Error $error): void
+        {
+        }
         /** @throws \GraphQL\Error\InvariantViolation */
         public function validateDirectives(): void
         {
@@ -23848,8 +25350,148 @@ namespace GraphQL\Type {
         public function validateDirectiveDefinitions(): void
         {
         }
+        /** @param (\GraphQL\Type\Definition\Type&\GraphQL\Type\Definition\NamedType)|\GraphQL\Type\Definition\Directive|\GraphQL\Type\Definition\FieldDefinition|\GraphQL\Type\Definition\EnumValueDefinition|\GraphQL\Type\Definition\InputObjectField|\GraphQL\Type\Definition\Argument $object */
+        protected function validateName(object $object): void
+        {
+        }
+        /** @return array<int, \GraphQL\Language\AST\InputValueDefinitionNode> */
+        protected function getAllDirectiveArgNodes(\GraphQL\Type\Definition\Directive $directive, string $argName): array
+        {
+        }
+        /** @return \GraphQL\Language\AST\NamedTypeNode|\GraphQL\Language\AST\ListTypeNode|\GraphQL\Language\AST\NonNullTypeNode|null */
+        protected function getDirectiveArgTypeNode(\GraphQL\Type\Definition\Directive $directive, string $argName): ?\GraphQL\Language\AST\TypeNode
+        {
+        }
         /** @throws \GraphQL\Error\InvariantViolation */
         public function validateTypes(): void
+        {
+        }
+        /**
+         * @param \GraphQL\Language\AST\NodeList<\GraphQL\Language\AST\DirectiveNode> $directives
+         *
+         * @throws \GraphQL\Error\InvariantViolation
+         */
+        protected function validateDirectivesAtLocation(\GraphQL\Language\AST\NodeList $directives, string $location): void
+        {
+        }
+        /**
+         * @param \GraphQL\Type\Definition\ObjectType|\GraphQL\Type\Definition\InterfaceType $type
+         *
+         * @throws \GraphQL\Error\InvariantViolation
+         */
+        protected function validateFields(\GraphQL\Type\Definition\Type $type): void
+        {
+        }
+        /**
+         * @param Schema|\GraphQL\Type\Definition\ObjectType|\GraphQL\Type\Definition\InterfaceType|\GraphQL\Type\Definition\UnionType|\GraphQL\Type\Definition\EnumType|\GraphQL\Type\Definition\InputObjectType|\GraphQL\Type\Definition\Directive $obj
+         *
+         * @return list<\GraphQL\Language\AST\SchemaDefinitionNode|\GraphQL\Language\AST\SchemaExtensionNode>|list<\GraphQL\Language\AST\ObjectTypeDefinitionNode|\GraphQL\Language\AST\ObjectTypeExtensionNode>|list<\GraphQL\Language\AST\InterfaceTypeDefinitionNode|\GraphQL\Language\AST\InterfaceTypeExtensionNode>|list<\GraphQL\Language\AST\UnionTypeDefinitionNode|\GraphQL\Language\AST\UnionTypeExtensionNode>|list< \GraphQL\Language\AST\EnumTypeDefinitionNode|\GraphQL\Language\AST\EnumTypeExtensionNode>|list<\GraphQL\Language\AST\InputObjectTypeDefinitionNode|\GraphQL\Language\AST\InputObjectTypeExtensionNode>|list<\GraphQL\Language\AST\DirectiveDefinitionNode>
+         */
+        protected function getAllNodes(object $obj): array
+        {
+        }
+        /**
+         * @param \GraphQL\Type\Definition\ObjectType|\GraphQL\Type\Definition\InterfaceType $type
+         *
+         * @return list<\GraphQL\Language\AST\FieldDefinitionNode>
+         */
+        protected function getAllFieldNodes(\GraphQL\Type\Definition\Type $type, string $fieldName): array
+        {
+        }
+        /**
+         * @param \GraphQL\Type\Definition\ObjectType|\GraphQL\Type\Definition\InterfaceType $type
+         *
+         * @return \GraphQL\Language\AST\NamedTypeNode|\GraphQL\Language\AST\ListTypeNode|\GraphQL\Language\AST\NonNullTypeNode|null
+         */
+        protected function getFieldTypeNode(\GraphQL\Type\Definition\Type $type, string $fieldName): ?\GraphQL\Language\AST\TypeNode
+        {
+        }
+        /** @param \GraphQL\Type\Definition\ObjectType|\GraphQL\Type\Definition\InterfaceType $type */
+        protected function getFieldNode(\GraphQL\Type\Definition\Type $type, string $fieldName): ?\GraphQL\Language\AST\FieldDefinitionNode
+        {
+        }
+        /**
+         * @param \GraphQL\Type\Definition\ObjectType|\GraphQL\Type\Definition\InterfaceType $type
+         *
+         * @return array<int, \GraphQL\Language\AST\InputValueDefinitionNode>
+         */
+        protected function getAllFieldArgNodes(\GraphQL\Type\Definition\Type $type, string $fieldName, string $argName): array
+        {
+        }
+        /**
+         * @param \GraphQL\Type\Definition\ObjectType|\GraphQL\Type\Definition\InterfaceType $type
+         *
+         * @return \GraphQL\Language\AST\NamedTypeNode|\GraphQL\Language\AST\ListTypeNode|\GraphQL\Language\AST\NonNullTypeNode|null
+         */
+        protected function getFieldArgTypeNode(\GraphQL\Type\Definition\Type $type, string $fieldName, string $argName): ?\GraphQL\Language\AST\TypeNode
+        {
+        }
+        /** @param \GraphQL\Type\Definition\ObjectType|\GraphQL\Type\Definition\InterfaceType $type */
+        protected function getFieldArgNode(\GraphQL\Type\Definition\Type $type, string $fieldName, string $argName): ?\GraphQL\Language\AST\InputValueDefinitionNode
+        {
+        }
+        /**
+         * @param \GraphQL\Type\Definition\ObjectType|\GraphQL\Type\Definition\InterfaceType $type
+         *
+         * @throws \GraphQL\Error\InvariantViolation
+         */
+        protected function validateInterfaces(\GraphQL\Type\Definition\ImplementingType $type): void
+        {
+        }
+        /**
+         * @param Schema|(\GraphQL\Type\Definition\Type&\GraphQL\Type\Definition\NamedType) $object
+         *
+         * @return \GraphQL\Language\AST\NodeList<\GraphQL\Language\AST\DirectiveNode>
+         */
+        protected function getDirectives(object $object): \GraphQL\Language\AST\NodeList
+        {
+        }
+        /**
+         * @param \GraphQL\Type\Definition\ObjectType|\GraphQL\Type\Definition\InterfaceType $type
+         * @param \GraphQL\Type\Definition\Type&\GraphQL\Type\Definition\NamedType $shouldBeInterface
+         */
+        protected function getImplementsInterfaceNode(\GraphQL\Type\Definition\ImplementingType $type, \GraphQL\Type\Definition\NamedType $shouldBeInterface): ?\GraphQL\Language\AST\NamedTypeNode
+        {
+        }
+        /**
+         * @param \GraphQL\Type\Definition\ObjectType|\GraphQL\Type\Definition\InterfaceType $type
+         * @param \GraphQL\Type\Definition\Type&\GraphQL\Type\Definition\NamedType $shouldBeInterface
+         *
+         * @return list<\GraphQL\Language\AST\NamedTypeNode>
+         */
+        protected function getAllImplementsInterfaceNodes(\GraphQL\Type\Definition\ImplementingType $type, \GraphQL\Type\Definition\NamedType $shouldBeInterface): array
+        {
+        }
+        /**
+         * @param \GraphQL\Type\Definition\ObjectType|\GraphQL\Type\Definition\InterfaceType $type
+         *
+         * @throws \GraphQL\Error\InvariantViolation
+         */
+        protected function validateTypeImplementsInterface(\GraphQL\Type\Definition\ImplementingType $type, \GraphQL\Type\Definition\InterfaceType $iface): void
+        {
+        }
+        /** @param \GraphQL\Type\Definition\ObjectType|\GraphQL\Type\Definition\InterfaceType $type */
+        protected function validateTypeImplementsAncestors(\GraphQL\Type\Definition\ImplementingType $type, \GraphQL\Type\Definition\InterfaceType $iface): void
+        {
+        }
+        /** @throws \GraphQL\Error\InvariantViolation */
+        protected function validateUnionMembers(\GraphQL\Type\Definition\UnionType $union): void
+        {
+        }
+        /** @return list<\GraphQL\Language\AST\NamedTypeNode> */
+        protected function getUnionMemberTypeNodes(\GraphQL\Type\Definition\UnionType $union, string $typeName): array
+        {
+        }
+        /** @throws \GraphQL\Error\InvariantViolation */
+        protected function validateEnumValues(\GraphQL\Type\Definition\EnumType $enumType): void
+        {
+        }
+        /** @throws \GraphQL\Error\InvariantViolation */
+        protected function validateInputFields(\GraphQL\Type\Definition\InputObjectType $inputObj): void
+        {
+        }
+        /** @throws \GraphQL\Error\InvariantViolation */
+        protected function validateTypeIsSingleton(\GraphQL\Type\Definition\Type $type, string $path): void
         {
         }
         public static function duplicateType(\GraphQL\Type\Schema $schema, string $path, string $name): string
@@ -23871,13 +25513,27 @@ namespace GraphQL\Type {
 namespace GraphQL\Type\Validation {
     class InputObjectCircularRefs
     {
+        protected \GraphQL\Type\SchemaValidationContext $schemaValidationContext;
+        /**
+         * Tracks already visited types to maintain O(N) and to ensure that cycles are not redundantly reported.
+         *
+         * @var array<string, bool>
+         */
+        protected array $visitedTypes = [];
+        /** @var array<int, \GraphQL\Type\Definition\InputObjectField> */
+        protected array $fieldPath = [];
+        /**
+         * Position in the type path.
+         *
+         * @var array<string, int>
+         */
+        protected array $fieldPathIndexByTypeName = [];
         public function __construct(\GraphQL\Type\SchemaValidationContext $schemaValidationContext)
         {
         }
         /**
          * This does a straight-forward DFS to find cycles.
-         * It does not terminate when a cycle was found but continues to explore
-         * the graph to find all possible cycles.
+         * It does not terminate when a cycle was found but continues to explore the graph to find all possible cycles.
          *
          * @throws \GraphQL\Error\InvariantViolation
          */
@@ -23892,6 +25548,7 @@ namespace GraphQL\Utils {
      */
     class AST
     {
+        protected const ROUND_TRIP_SIGNIFICANT_DIGITS = 17;
         /**
          * Convert representation of AST as an associative array to instance of GraphQL\Language\AST\Node.
          *
@@ -23908,8 +25565,7 @@ namespace GraphQL\Utils {
          * ]);
          * ```
          *
-         * Will produce instance of `ListValueNode` where `values` prop is a lazily-evaluated `NodeList`
-         * returning instances of `StringValueNode` on access.
+         * Will produce instance of `ListValueNode` where `values` prop is a lazily-evaluated `NodeList` returning instances of `StringValueNode` on access.
          *
          * This is a reverse operation for AST::toArray($node)
          *
@@ -23936,8 +25592,7 @@ namespace GraphQL\Utils {
         /**
          * Produces a GraphQL Value AST given a PHP value.
          *
-         * Optionally, a GraphQL type may be provided, which will be used to
-         * disambiguate between value primitives.
+         * Optionally, a GraphQL type may be provided, which will be used to disambiguate between value primitives.
          *
          * | PHP Value     | GraphQL Value        |
          * | ------------- | -------------------- |
@@ -23968,11 +25623,9 @@ namespace GraphQL\Utils {
         /**
          * Produces a PHP value given a GraphQL Value AST.
          *
-         * A GraphQL type must be provided, which will be used to interpret different
-         * GraphQL Value literals.
+         * A GraphQL type must be provided, which will be used to interpret different GraphQL Value literals.
          *
-         * Returns `null` when the value could not be validly coerced according to
-         * the provided type.
+         * Returns `null` when the value could not be validly coerced according to the provided type.
          *
          * | GraphQL Value        | PHP Value     |
          * | -------------------- | ------------- |
@@ -23997,10 +25650,19 @@ namespace GraphQL\Utils {
         {
         }
         /**
+         * Returns true if the provided valueNode is a variable which is not defined in the set of variables.
+         *
+         * @param \GraphQL\Language\AST\ValueNode&\GraphQL\Language\AST\Node $valueNode
+         * @param array<string, mixed>|null $variables
+         */
+        protected static function isMissingVariable(\GraphQL\Language\AST\ValueNode $valueNode, ?array $variables): bool
+        {
+        }
+        /**
          * Produces a PHP value given a GraphQL Value AST.
          *
-         * Unlike `valueFromAST()`, no type is provided. The resulting PHP value
-         * will reflect the provided GraphQL value AST.
+         * Unlike `valueFromAST()`, no type is provided.
+         * The resulting PHP value will reflect the provided GraphQL value AST.
          *
          * | GraphQL Value        | PHP Value     |
          * | -------------------- | ------------- |
@@ -24047,9 +25709,8 @@ namespace GraphQL\Utils {
         {
         }
         /**
-         * Provided a collection of ASTs, presumably each from different files,
-         * concatenate the ASTs together into batched AST, useful for validating many
-         * GraphQL source files which together represent one conceptual application.
+         * Provided a collection of ASTs, presumably each from different files, this concatenates the ASTs together into batched AST.
+         * That is useful for validating many GraphQL source files which together represent one conceptual application.
          *
          * @param array<\GraphQL\Language\AST\DocumentNode> $documents
          *
@@ -24072,6 +25733,32 @@ namespace GraphQL\Utils {
      */
     class ASTDefinitionBuilder
     {
+        /** @var array<string, \GraphQL\Language\AST\Node&\GraphQL\Language\AST\TypeDefinitionNode> */
+        protected array $typeDefinitionsMap;
+        /**
+         * @var callable
+         *
+         * @phpstan-var ResolveType
+         */
+        protected $resolveType;
+        /**
+         * @var callable|null
+         *
+         * @phpstan-var TypeConfigDecorator|null
+         */
+        protected $typeConfigDecorator;
+        /**
+         * @var callable|null
+         *
+         * @phpstan-var FieldConfigDecorator|null
+         */
+        protected $fieldConfigDecorator;
+        /** @var array<string, \GraphQL\Type\Definition\Type&\GraphQL\Type\Definition\NamedType> */
+        protected array $cache;
+        /** @var array<string, array<int, \GraphQL\Language\AST\Node&\GraphQL\Language\AST\TypeExtensionNode>> */
+        protected array $typeExtensionsMap;
+        /** @var array<string, \GraphQL\Type\Definition\Type&\GraphQL\Type\Definition\NamedType> */
+        protected array $typeOverrides;
         /**
          * @param array<string, \GraphQL\Language\AST\Node&\GraphQL\Language\AST\TypeDefinitionNode> $typeDefinitionsMap
          * @param array<string, array<int, \GraphQL\Language\AST\Node&\GraphQL\Language\AST\TypeExtensionNode>> $typeExtensionsMap
@@ -24090,6 +25777,37 @@ namespace GraphQL\Utils {
         {
         }
         /**
+         * @param \GraphQL\Language\AST\NodeList<\GraphQL\Language\AST\InputValueDefinitionNode> $values
+         *
+         * @throws \Exception
+         *
+         * @return array<string, UnnamedInputObjectFieldConfig>
+         */
+        protected function makeInputValues(\GraphQL\Language\AST\NodeList $values): array
+        {
+        }
+        /**
+         * @param array<\GraphQL\Language\AST\InputObjectTypeDefinitionNode|\GraphQL\Language\AST\InputObjectTypeExtensionNode> $nodes
+         *
+         * @throws \Exception
+         *
+         * @return array<string, UnnamedInputObjectFieldConfig>
+         */
+        protected function makeInputFields(array $nodes): array
+        {
+        }
+        /**
+         * @param \GraphQL\Language\AST\ListTypeNode|\GraphQL\Language\AST\NonNullTypeNode|\GraphQL\Language\AST\NamedTypeNode $typeNode
+         *
+         * @throws \Exception
+         * @throws \ReflectionException
+         * @throws \GraphQL\Error\Error
+         * @throws \GraphQL\Error\InvariantViolation
+         */
+        protected function buildWrappedType(\GraphQL\Language\AST\TypeNode $typeNode): \GraphQL\Type\Definition\Type
+        {
+        }
+        /**
          * @param string|(\GraphQL\Language\AST\Node&\GraphQL\Language\AST\NamedTypeNode)|(\GraphQL\Language\AST\Node&\GraphQL\Language\AST\TypeDefinitionNode) $ref
          *
          * @throws \Exception
@@ -24105,8 +25823,8 @@ namespace GraphQL\Utils {
         /**
          * Calling this method is an equivalent of `typeMap[typeName]` in `graphql-js`.
          * It is legal to access a type from the map of already-built types that doesn't exist in the map.
-         * Since we build types lazily, and we don't have a such map of built types,
-         * this method provides a way to build a type that may not exist in the SDL definitions and returns null instead.
+         * We build types lazily, and we don't have such a map of built types.
+         * This method provides a way to build a type that may not exist in the SDL definitions and returns null instead.
          *
          * @throws \Exception
          * @throws \ReflectionException
@@ -24119,6 +25837,45 @@ namespace GraphQL\Utils {
         {
         }
         /**
+         * @param (\GraphQL\Language\AST\Node&\GraphQL\Language\AST\NamedTypeNode)|(\GraphQL\Language\AST\Node&\GraphQL\Language\AST\TypeDefinitionNode)|null $typeNode
+         *
+         * @throws \Exception
+         * @throws \ReflectionException
+         * @throws \GraphQL\Error\Error
+         * @throws \GraphQL\Error\InvariantViolation
+         *
+         * @return \GraphQL\Type\Definition\Type&\GraphQL\Type\Definition\NamedType
+         */
+        protected function internalBuildType(string $typeName, ?\GraphQL\Language\AST\Node $typeNode = null): \GraphQL\Type\Definition\Type
+        {
+        }
+        /**
+         * @param \GraphQL\Language\AST\TypeDefinitionNode&\GraphQL\Language\AST\Node $def
+         *
+         * @throws \Exception
+         * @throws \ReflectionException
+         * @throws \GraphQL\Error\InvariantViolation
+         *
+         * @return \GraphQL\Type\Definition\CustomScalarType|\GraphQL\Type\Definition\EnumType|\GraphQL\Type\Definition\InputObjectType|\GraphQL\Type\Definition\InterfaceType|\GraphQL\Type\Definition\ObjectType|\GraphQL\Type\Definition\UnionType
+         */
+        protected function makeSchemaDef(\GraphQL\Language\AST\Node $def): \GraphQL\Type\Definition\Type
+        {
+        }
+        /** @throws \GraphQL\Error\InvariantViolation */
+        protected function makeTypeDef(\GraphQL\Language\AST\ObjectTypeDefinitionNode $def): \GraphQL\Type\Definition\ObjectType
+        {
+        }
+        /**
+         * @param array<\GraphQL\Language\AST\ObjectTypeDefinitionNode|\GraphQL\Language\AST\ObjectTypeExtensionNode|\GraphQL\Language\AST\InterfaceTypeDefinitionNode|\GraphQL\Language\AST\InterfaceTypeExtensionNode> $nodes
+         *
+         * @throws \Exception
+         *
+         * @phpstan-return array<string, UnnamedFieldDefinitionConfig>
+         */
+        protected function makeFieldDefMap(array $nodes): array
+        {
+        }
+        /**
          * @param \GraphQL\Language\AST\ObjectTypeDefinitionNode|\GraphQL\Language\AST\ObjectTypeExtensionNode|\GraphQL\Language\AST\InterfaceTypeDefinitionNode|\GraphQL\Language\AST\InterfaceTypeExtensionNode $node
          *
          * @throws \Exception
@@ -24127,6 +25884,76 @@ namespace GraphQL\Utils {
          * @return UnnamedFieldDefinitionConfig
          */
         public function buildField(\GraphQL\Language\AST\FieldDefinitionNode $field, object $node): array
+        {
+        }
+        /**
+         * Given a collection of directives, returns the string value for the deprecation reason.
+         *
+         * @param \GraphQL\Language\AST\EnumValueDefinitionNode|\GraphQL\Language\AST\FieldDefinitionNode|\GraphQL\Language\AST\InputValueDefinitionNode $node
+         *
+         * @throws \Exception
+         * @throws \GraphQL\Error\InvariantViolation
+         */
+        protected function getDeprecationReason(\GraphQL\Language\AST\Node $node): ?string
+        {
+        }
+        /**
+         * Returns the specifiedBy URL from a scalar type's definition and extension directives.
+         * It reads directly from the AST to safely handle custom @specifiedBy directive definitions with different argument shapes.
+         *
+         * @param array<\GraphQL\Language\AST\ScalarTypeExtensionNode> $extensionNodes
+         */
+        protected function getSpecifiedByURL(\GraphQL\Language\AST\ScalarTypeDefinitionNode $def, array $extensionNodes = []): ?string
+        {
+        }
+        /**
+         * @param array<\GraphQL\Language\AST\ObjectTypeDefinitionNode|\GraphQL\Language\AST\ObjectTypeExtensionNode|\GraphQL\Language\AST\InterfaceTypeDefinitionNode|\GraphQL\Language\AST\InterfaceTypeExtensionNode> $nodes
+         *
+         * @throws \Exception
+         * @throws \GraphQL\Error\Error
+         * @throws \GraphQL\Error\InvariantViolation
+         *
+         * @return array<int, \GraphQL\Type\Definition\InterfaceType>
+         */
+        protected function makeImplementedInterfaces(array $nodes): array
+        {
+        }
+        /** @throws \GraphQL\Error\InvariantViolation */
+        protected function makeInterfaceDef(\GraphQL\Language\AST\InterfaceTypeDefinitionNode $def): \GraphQL\Type\Definition\InterfaceType
+        {
+        }
+        /**
+         * @throws \Exception
+         * @throws \ReflectionException
+         * @throws \GraphQL\Error\InvariantViolation
+         */
+        protected function makeEnumDef(\GraphQL\Language\AST\EnumTypeDefinitionNode $def): \GraphQL\Type\Definition\EnumType
+        {
+        }
+        /** @throws \GraphQL\Error\InvariantViolation */
+        protected function makeUnionDef(\GraphQL\Language\AST\UnionTypeDefinitionNode $def): \GraphQL\Type\Definition\UnionType
+        {
+        }
+        /** @throws \GraphQL\Error\InvariantViolation */
+        protected function makeScalarDef(\GraphQL\Language\AST\ScalarTypeDefinitionNode $def): \GraphQL\Type\Definition\CustomScalarType
+        {
+        }
+        /**
+         * @throws \Exception
+         * @throws \ReflectionException
+         * @throws \GraphQL\Error\InvariantViolation
+         */
+        protected function makeInputObjectDef(\GraphQL\Language\AST\InputObjectTypeDefinitionNode $def): \GraphQL\Type\Definition\InputObjectType
+        {
+        }
+        /**
+         * @param array<string, mixed> $config
+         *
+         * @throws \GraphQL\Error\Error
+         *
+         * @return \GraphQL\Type\Definition\CustomScalarType|\GraphQL\Type\Definition\EnumType|\GraphQL\Type\Definition\InputObjectType|\GraphQL\Type\Definition\InterfaceType|\GraphQL\Type\Definition\ObjectType|\GraphQL\Type\Definition\UnionType
+         */
+        protected function makeSchemaDefFromConfig(\GraphQL\Language\AST\Node $def, array $config): \GraphQL\Type\Definition\Type
         {
         }
         /**
@@ -24181,8 +26008,7 @@ namespace GraphQL\Utils {
         public const DANGEROUS_CHANGE_OPTIONAL_INPUT_FIELD_ADDED = 'OPTIONAL_INPUT_FIELD_ADDED';
         public const DANGEROUS_CHANGE_OPTIONAL_ARG_ADDED = 'OPTIONAL_ARG_ADDED';
         /**
-         * Given two schemas, returns an Array containing descriptions of all the types
-         * of breaking changes covered by the other functions down below.
+         * Given two schemas, returns an Array containing descriptions of all the types of breaking changes covered by the other functions down below.
          *
          * @throws \TypeError
          * @throws \GraphQL\Error\InvariantViolation
@@ -24193,8 +26019,7 @@ namespace GraphQL\Utils {
         {
         }
         /**
-         * Given two schemas, returns an Array containing descriptions of any breaking
-         * changes in the newSchema related to removing an entire type.
+         * Given two schemas, returns an Array containing descriptions of any breaking changes in the newSchema related to removing an entire type.
          *
          * @throws \GraphQL\Error\InvariantViolation
          *
@@ -24204,8 +26029,7 @@ namespace GraphQL\Utils {
         {
         }
         /**
-         * Given two schemas, returns an Array containing descriptions of any breaking
-         * changes in the newSchema related to changing the type of a type.
+         * Given two schemas, returns an Array containing descriptions of any breaking changes in the newSchema related to changing the type of a type.
          *
          * @throws \TypeError
          * @throws \GraphQL\Error\InvariantViolation
@@ -24216,11 +26040,22 @@ namespace GraphQL\Utils {
         {
         }
         /**
+         * @param \GraphQL\Type\Definition\Type&\GraphQL\Type\Definition\NamedType $type
+         *
+         * @throws \TypeError
+         */
+        protected static function typeKindName(\GraphQL\Type\Definition\NamedType $type): string
+        {
+        }
+        /**
          * @throws \GraphQL\Error\InvariantViolation
          *
          * @return array<int, Change>
          */
         public static function findFieldsThatChangedTypeOnObjectOrInterfaceTypes(\GraphQL\Type\Schema $oldSchema, \GraphQL\Type\Schema $newSchema): array
+        {
+        }
+        protected static function isChangeSafeForObjectOrInterfaceField(\GraphQL\Type\Definition\Type $oldType, \GraphQL\Type\Definition\Type $newType): bool
         {
         }
         /**
@@ -24231,9 +26066,12 @@ namespace GraphQL\Utils {
         public static function findFieldsThatChangedTypeOnInputObjectTypes(\GraphQL\Type\Schema $oldSchema, \GraphQL\Type\Schema $newSchema): array
         {
         }
+        /** @throws \GraphQL\Error\InvariantViolation */
+        protected static function isChangeSafeForInputObjectFieldOrFieldArg(\GraphQL\Type\Definition\Type $oldType, \GraphQL\Type\Definition\Type $newType): bool
+        {
+        }
         /**
-         * Given two schemas, returns an Array containing descriptions of any breaking
-         * changes in the newSchema related to removing types from a union type.
+         * Given two schemas, returns an Array containing descriptions of any breaking changes in the newSchema related to removing types from a union type.
          *
          * @throws \GraphQL\Error\InvariantViolation
          *
@@ -24243,8 +26081,7 @@ namespace GraphQL\Utils {
         {
         }
         /**
-         * Given two schemas, returns an Array containing descriptions of any breaking
-         * changes in the newSchema related to removing values from an enum type.
+         * Given two schemas, returns an Array containing descriptions of any breaking changes in the newSchema related to removing values from an enum type.
          *
          * @throws \GraphQL\Error\InvariantViolation
          *
@@ -24254,10 +26091,7 @@ namespace GraphQL\Utils {
         {
         }
         /**
-         * Given two schemas, returns an Array containing descriptions of any
-         * breaking or dangerous changes in the newSchema related to arguments
-         * (such as removal or change of type of an argument, or a change in an
-         * argument's default value).
+         * Given two schemas, returns an Array containing descriptions of any breaking or dangerous changes in the newSchema related to arguments (such as removal or change of type of an argument, or a change in an argument's default value).
          *
          * @throws \GraphQL\Error\InvariantViolation
          *
@@ -24285,6 +26119,14 @@ namespace GraphQL\Utils {
         /**
          * @throws \GraphQL\Error\InvariantViolation
          *
+         * @return array<string, \GraphQL\Type\Definition\Directive>
+         */
+        protected static function getDirectiveMapForSchema(\GraphQL\Type\Schema $schema): array
+        {
+        }
+        /**
+         * @throws \GraphQL\Error\InvariantViolation
+         *
          * @return array<int, Change>
          */
         public static function findRemovedDirectiveArgs(\GraphQL\Type\Schema $oldSchema, \GraphQL\Type\Schema $newSchema): array
@@ -24292,6 +26134,10 @@ namespace GraphQL\Utils {
         }
         /** @return array<int, \GraphQL\Type\Definition\Argument> */
         public static function findRemovedArgsForDirectives(\GraphQL\Type\Definition\Directive $oldDirective, \GraphQL\Type\Definition\Directive $newDirective): array
+        {
+        }
+        /** @return array<string, \GraphQL\Type\Definition\Argument> */
+        protected static function getArgumentMapForDirective(\GraphQL\Type\Definition\Directive $directive): array
         {
         }
         /**
@@ -24319,8 +26165,7 @@ namespace GraphQL\Utils {
         {
         }
         /**
-         * Given two schemas, returns an Array containing descriptions of all the types
-         * of potentially dangerous changes covered by the other functions down below.
+         * Given two schemas, returns an Array containing descriptions of all the types of potentially dangerous changes covered by the other functions down below.
          *
          * @throws \GraphQL\Error\InvariantViolation
          *
@@ -24330,8 +26175,7 @@ namespace GraphQL\Utils {
         {
         }
         /**
-         * Given two schemas, returns an Array containing descriptions of any dangerous
-         * changes in the newSchema related to adding values to an enum type.
+         * Given two schemas, returns an Array containing descriptions of any dangerous changes in the newSchema related to adding values to an enum type.
          *
          * @throws \GraphQL\Error\InvariantViolation
          *
@@ -24349,8 +26193,7 @@ namespace GraphQL\Utils {
         {
         }
         /**
-         * Given two schemas, returns an Array containing descriptions of any dangerous
-         * changes in the newSchema related to adding types to a union type.
+         * Given two schemas, returns an Array containing descriptions of any dangerous changes in the newSchema related to adding types to a union type.
          *
          * @throws \GraphQL\Error\InvariantViolation
          *
@@ -24369,9 +26212,8 @@ namespace GraphQL\Utils {
      * }
      *
      *    - assumeValid:
-     *          When building a schema from a GraphQL service's introspection result, it
-     *          might be safe to assume the schema is valid. Set to true to assume the
-     *          produced schema is valid.
+     *          When building a schema from a GraphQL service's introspection result, it might be safe to assume the schema is valid.
+     *          Set to true to assume the produced schema is valid.
      *
      *          Default: false
      *
@@ -24379,6 +26221,16 @@ namespace GraphQL\Utils {
      */
     class BuildClientSchema
     {
+        /** @var array<string, mixed> */
+        protected array $introspection;
+        /**
+         * @var array<string, bool>
+         *
+         * @phpstan-var Options
+         */
+        protected array $options;
+        /** @var array<string, \GraphQL\Type\Definition\NamedType&\GraphQL\Type\Definition\Type> */
+        protected array $typeMap = [];
         /**
          * @param array<string, mixed> $introspectionQuery
          * @param array<string, bool> $options
@@ -24391,14 +26243,11 @@ namespace GraphQL\Utils {
         /**
          * Build a schema for use by client tools.
          *
-         * Given the result of a client running the introspection query, creates and
-         * returns a \GraphQL\Type\Schema instance which can be then used with all graphql-php
-         * tools, but cannot be used to execute a query, as introspection does not
-         * represent the "resolver", "parse" or "serialize" functions or any other
-         * server-internal mechanisms.
+         * Given the result of a client running the introspection query, creates and returns a \GraphQL\Type\Schema instance which can be then used with all graphql-php tools.
+         * It cannot be used to execute a query, as introspection does not represent the "resolver", "parse" or "serialize" functions or any other server-internal mechanisms.
          *
-         * This function expects a complete introspection result. Don't forget to check
-         * the "errors" field of a server response before calling this function.
+         * This function expects a complete introspection result.
+         * Don't forget to check the "errors" field of a server response before calling this function.
          *
          * @param array<string, mixed> $introspectionQuery
          * @param array<string, bool> $options
@@ -24420,6 +26269,22 @@ namespace GraphQL\Utils {
         public function buildSchema(): \GraphQL\Type\Schema
         {
         }
+        /**
+         * @param array<string, mixed> $typeRef
+         *
+         * @throws \GraphQL\Error\InvariantViolation
+         */
+        protected function getType(array $typeRef): \GraphQL\Type\Definition\Type
+        {
+        }
+        /**
+         * @throws \GraphQL\Error\InvariantViolation
+         *
+         * @return \GraphQL\Type\Definition\NamedType&\GraphQL\Type\Definition\Type
+         */
+        protected function getNamedType(string $typeName): \GraphQL\Type\Definition\NamedType
+        {
+        }
         /** @param array<mixed> $type */
         public static function invalidOrIncompleteIntrospectionResult(array $type): \GraphQL\Error\InvariantViolation
         {
@@ -24428,8 +26293,123 @@ namespace GraphQL\Utils {
          * @param array<string, mixed> $typeRef
          *
          * @throws \GraphQL\Error\InvariantViolation
+         *
+         * @return \GraphQL\Type\Definition\Type&\GraphQL\Type\Definition\InputType
+         */
+        protected function getInputType(array $typeRef): \GraphQL\Type\Definition\InputType
+        {
+        }
+        /**
+         * @param array<string, mixed> $typeRef
+         *
+         * @throws \GraphQL\Error\InvariantViolation
+         */
+        protected function getOutputType(array $typeRef): \GraphQL\Type\Definition\OutputType
+        {
+        }
+        /**
+         * @param array<string, mixed> $typeRef
+         *
+         * @throws \GraphQL\Error\InvariantViolation
+         */
+        protected function getObjectType(array $typeRef): \GraphQL\Type\Definition\ObjectType
+        {
+        }
+        /**
+         * @param array<string, mixed> $typeRef
+         *
+         * @throws \GraphQL\Error\InvariantViolation
          */
         public function getInterfaceType(array $typeRef): \GraphQL\Type\Definition\InterfaceType
+        {
+        }
+        /**
+         * @param array<string, mixed> $type
+         *
+         * @throws \GraphQL\Error\InvariantViolation
+         *
+         * @return \GraphQL\Type\Definition\Type&\GraphQL\Type\Definition\NamedType
+         */
+        protected function buildType(array $type): \GraphQL\Type\Definition\NamedType
+        {
+        }
+        /**
+         * @param array<string, string|null> $scalar
+         *
+         * @throws \GraphQL\Error\InvariantViolation
+         */
+        protected function buildScalarDef(array $scalar): \GraphQL\Type\Definition\ScalarType
+        {
+        }
+        /**
+         * @param array<string, mixed> $implementingIntrospection
+         *
+         * @throws \GraphQL\Error\InvariantViolation
+         *
+         * @return array<int, \GraphQL\Type\Definition\InterfaceType>
+         */
+        protected function buildImplementationsList(array $implementingIntrospection): array
+        {
+        }
+        /**
+         * @param array<string, mixed> $object
+         *
+         * @throws \GraphQL\Error\InvariantViolation
+         */
+        protected function buildObjectDef(array $object): \GraphQL\Type\Definition\ObjectType
+        {
+        }
+        /**
+         * @param array<string, mixed> $interface
+         *
+         * @throws \GraphQL\Error\InvariantViolation
+         */
+        protected function buildInterfaceDef(array $interface): \GraphQL\Type\Definition\InterfaceType
+        {
+        }
+        /**
+         * @param array<string, mixed> $union
+         *
+         * @throws \GraphQL\Error\InvariantViolation
+         */
+        protected function buildUnionDef(array $union): \GraphQL\Type\Definition\UnionType
+        {
+        }
+        /**
+         * @param array<string, mixed> $enum
+         *
+         * @throws \GraphQL\Error\InvariantViolation
+         */
+        protected function buildEnumDef(array $enum): \GraphQL\Type\Definition\EnumType
+        {
+        }
+        /**
+         * @param array<string, mixed> $inputObject
+         *
+         * @throws \GraphQL\Error\InvariantViolation
+         */
+        protected function buildInputObjectDef(array $inputObject): \GraphQL\Type\Definition\InputObjectType
+        {
+        }
+        /**
+         * @param array<string, mixed> $typeIntrospection
+         *
+         * @throws \Exception
+         * @throws \GraphQL\Error\InvariantViolation
+         *
+         * @return array<string, UnnamedFieldDefinitionConfig>
+         */
+        protected function buildFieldDefMap(array $typeIntrospection): array
+        {
+        }
+        /**
+         * @param array<int, array<string, mixed>> $inputValueIntrospections
+         *
+         * @throws \Exception
+         *
+         * @return array<string, UnnamedInputObjectFieldConfig>
+         */
+        protected function buildInputValueDefMap(array $inputValueIntrospections): array
         {
         }
         /**
@@ -24479,6 +26459,27 @@ namespace GraphQL\Utils {
      */
     class BuildSchema
     {
+        protected \GraphQL\Language\AST\DocumentNode $ast;
+        /**
+         * @var callable|null
+         *
+         * @phpstan-var TypeConfigDecorator|null
+         */
+        protected $typeConfigDecorator;
+        /**
+         * @var callable|null
+         *
+         * @phpstan-var FieldConfigDecorator|null
+         */
+        protected $fieldConfigDecorator;
+        /**
+         * @var array<string, bool>
+         *
+         * @phpstan-var BuildSchemaOptions
+         */
+        protected array $options;
+        /** @var iterable<\GraphQL\Type\Definition\Type&\GraphQL\Type\Definition\NamedType> */
+        protected iterable $types;
         /**
          * @param array<string, bool> $options
          * @param iterable<\GraphQL\Type\Definition\Type&\GraphQL\Type\Definition\NamedType> $types
@@ -24490,8 +26491,7 @@ namespace GraphQL\Utils {
         {
         }
         /**
-         * A helper function to build a GraphQLSchema directly from a source
-         * document.
+         * A helper function to build a GraphQLSchema directly from a source document.
          *
          * @param \GraphQL\Language\AST\DocumentNode|\GraphQL\Language\Source|string $source
          * @param array<string, bool> $options
@@ -24517,8 +26517,8 @@ namespace GraphQL\Utils {
          *
          * If no schema definition is provided, then it will look for types named Query and Mutation.
          *
-         * Given that AST it constructs a @see \GraphQL\Type\Schema. The resulting schema
-         * has no resolve methods, so execution will use default resolvers.
+         * Given that AST it constructs a @see \GraphQL\Type\Schema.
+         * The resulting schema has no resolve methods, so execution will use default resolvers.
          *
          * @param array<string, bool> $options
          * @param iterable<\GraphQL\Type\Definition\Type&\GraphQL\Type\Definition\NamedType> $types
@@ -24546,6 +26546,10 @@ namespace GraphQL\Utils {
         public function buildSchema(): \GraphQL\Type\Schema
         {
         }
+        /** @return array<string, string> */
+        protected function getOperationTypes(\GraphQL\Language\AST\SchemaDefinitionNode $schemaDef): array
+        {
+        }
         public static function unknownType(string $typeName): \GraphQL\Error\Error
         {
         }
@@ -24557,6 +26561,10 @@ namespace GraphQL\Utils {
      */
     class InterfaceImplementations
     {
+        /** @var array<int, \GraphQL\Type\Definition\ObjectType> */
+        protected $objects;
+        /** @var array<int, \GraphQL\Type\Definition\InterfaceType> */
+        protected $interfaces;
         /**
          * @param array<int, \GraphQL\Type\Definition\ObjectType> $objects
          * @param array<int, \GraphQL\Type\Definition\InterfaceType> $interfaces
@@ -24586,14 +26594,10 @@ namespace GraphQL\Utils {
     /**
      * Computes the lexical distance between strings A and B.
      *
-     * The "distance" between two strings is given by counting the minimum number
-     * of edits needed to transform string A into string B. An edit can be an
-     * insertion, deletion, or substitution of a single character, or a swap of two
-     * adjacent characters.
+     * The "distance" between two strings is given by counting the minimum number of edits needed to transform string A into string B.
+     * An edit can be an insertion, deletion, or substitution of a single character, or a swap of two adjacent characters.
      *
-     * Includes a custom alteration from Damerau-Levenshtein to treat case changes
-     * as a single edit which helps identify mis-cased values with an edit distance
-     * of 1.
+     * Includes a custom alteration from Damerau-Levenshtein to treat case changes as a single edit which helps identify mis-cased values with an edit distance of 1.
      *
      * This distance can be useful for detecting typos in input or sorting
      *
@@ -24602,17 +26606,35 @@ namespace GraphQL\Utils {
      */
     class LexicalDistance
     {
+        protected string $input;
+        protected string $inputLowerCase;
+        protected int $inputLength;
+        /**
+         * List of char codes in the input string.
+         *
+         * @var array<int>|null
+         */
+        protected ?array $inputArray = null;
         public function __construct(string $input)
         {
         }
         public function measure(string $option, float $threshold): ?int
         {
         }
+        /**
+         * Returns a list of char codes in the given string.
+         *
+         * @return array<int>
+         */
+        protected static function stringToArray(string $str): array
+        {
+        }
     }
     /**
      * Similar to PHP array, but allows any type of data to act as key (including arrays, objects, scalars).
      *
-     * When storing array as key, access and modification is O(N). Avoid if possible.
+     * When storing array as key, access and modification is O(N).
+     * Avoid if possible.
      *
      * @template TValue of mixed
      *
@@ -24622,6 +26644,29 @@ namespace GraphQL\Utils {
      */
     class MixedStore implements \ArrayAccess
     {
+        /** @var array<TValue> */
+        protected array $standardStore = [];
+        /** @var array<TValue> */
+        protected array $floatStore = [];
+        /** @var \SplObjectStorage<object, TValue> */
+        protected \SplObjectStorage $objectStore;
+        /** @var array<int, array<mixed>> */
+        protected array $arrayKeys = [];
+        /** @var array<int, TValue> */
+        protected array $arrayValues = [];
+        /** @var array<mixed> */
+        protected ?array $lastArrayKey = null;
+        /** @var TValue|null */
+        protected $lastArrayValue;
+        /** @var TValue|null */
+        protected $nullValue;
+        protected bool $nullValueIsSet = false;
+        /** @var TValue|null */
+        protected $trueValue;
+        protected bool $trueValueIsSet = false;
+        /** @var TValue|null */
+        protected $falseValue;
+        protected bool $falseValueIsSet = false;
         public function __construct()
         {
         }
@@ -24656,11 +26701,13 @@ namespace GraphQL\Utils {
         }
     }
     /**
-     * A way to keep track of pairs of things when the ordering of the pair does
-     * not matter. We do this by maintaining a sort of double adjacency sets.
+     * A way to keep track of pairs of things when the ordering of the pair does not matter.
+     * Each pair is stored once, keyed by its lexically smaller member.
      */
     class PairSet
     {
+        /** @var array<string, array<string, bool>> */
+        protected array $data = [];
         public function has(string $a, string $b, bool $areMutuallyExclusive): bool
         {
         }
@@ -24688,6 +26735,19 @@ namespace GraphQL\Utils {
      * @phpstan-import-type UnnamedArgumentConfig from \GraphQL\Type\Definition\Argument
      * @phpstan-import-type UnnamedInputObjectFieldConfig from \GraphQL\Type\Definition\InputObjectField
      *
+     * @phpstan-type SchemaExtenderOptions array{
+     *   assumeValid?: bool,
+     *   assumeValidSDL?: bool,
+     * }
+     *
+     * - assumeValid:
+     *   Set to true to skip validating the SDL of the extension.
+     *   Default: false
+     *
+     * - assumeValidSDL:
+     *   Set to true to skip validating the SDL of the extension.
+     *   Default: false
+     *
      * @see \GraphQL\Tests\Utils\SchemaExtenderTest
      */
     class SchemaExtender
@@ -24700,6 +26760,7 @@ namespace GraphQL\Utils {
         /**
          * @param array<string, bool> $options
          *
+         * @phpstan-param SchemaExtenderOptions $options
          * @phpstan-param TypeConfigDecorator|null $typeConfigDecorator
          * @phpstan-param FieldConfigDecorator|null $fieldConfigDecorator
          *
@@ -24714,6 +26775,7 @@ namespace GraphQL\Utils {
         /**
          * @param array<string, bool> $options
          *
+         * @phpstan-param SchemaExtenderOptions $options
          * @phpstan-param TypeConfigDecorator|null $typeConfigDecorator
          * @phpstan-param FieldConfigDecorator|null $fieldConfigDecorator
          *
@@ -24889,7 +26951,8 @@ namespace GraphQL\Utils {
     /**
      * Prints the contents of a Schema in schema definition language.
      *
-     * All sorting options sort alphabetically. If not given or `false`, the original schema definition order will be used.
+     * All sorting options sort alphabetically.
+     * If not given or `false`, the original schema definition order will be used.
      *
      * @phpstan-type Options array{
      *   sortArguments?: bool,
@@ -24969,9 +27032,8 @@ namespace GraphQL\Utils {
         {
         }
         /**
-         * GraphQL schema define root types for each type of operation. These types are
-         * the same as any other type and can be named in any manner, however there is
-         * a common naming convention:.
+         * GraphQL schema define root types for each type of operation.
+         * These types are the same as any other type and can be named in any manner, however there is a common naming convention:.
          *
          * ```graphql
          *   schema {
@@ -24982,12 +27044,9 @@ namespace GraphQL\Utils {
          * ```
          *
          * When using this naming convention, the schema description can be omitted.
-         * When using this naming convention, the schema description can be omitted so
-         * long as these names are only used for operation types.
+         * When using this naming convention, the schema description can be omitted so long as these names are only used for operation types.
          *
-         * Note however that if any of these default names are used elsewhere in the
-         * schema but not as a root operation type, the schema definition must still
-         * be printed to avoid ambiguity.
+         * Note however that if any of these default names are used elsewhere in the schema but not as a root operation type, the schema definition must still be printed to avoid ambiguity.
          *
          * @throws \GraphQL\Error\InvariantViolation
          */
@@ -25155,17 +27214,38 @@ namespace GraphQL\Utils {
         {
         }
         /**
-         * Provided a type and a super type, return true if the first type is either
-         * equal or a subset of the second super type (covariant).
+         * Provided a type and a super type, return true if the first type is either equal or a subset of the second super type (covariant).
          *
          * @throws \GraphQL\Error\InvariantViolation
          */
         public static function isTypeSubTypeOf(\GraphQL\Type\Schema $schema, \GraphQL\Type\Definition\Type $maybeSubType, \GraphQL\Type\Definition\Type $superType): bool
         {
         }
+        /**
+         * Built-in scalars may exist as different instances when a type loader overrides them.
+         * Compare by name to handle this case.
+         */
+        protected static function areSameBuiltInScalar(\GraphQL\Type\Definition\Type $typeA, \GraphQL\Type\Definition\Type $typeB): bool
+        {
+        }
     }
     class TypeInfo
     {
+        protected \GraphQL\Type\Schema $schema;
+        /** @var array<int, \GraphQL\Type\Definition\Type|null> */
+        protected array $typeStack = [];
+        /** @var array<int, (\GraphQL\Type\Definition\CompositeType&\GraphQL\Type\Definition\Type)|null> */
+        protected array $parentTypeStack = [];
+        /** @var array<int, (\GraphQL\Type\Definition\InputType&\GraphQL\Type\Definition\Type)|null> */
+        protected array $inputTypeStack = [];
+        /** @var array<int, \GraphQL\Type\Definition\FieldDefinition|null> */
+        protected array $fieldDefStack = [];
+        /** @var array<int, mixed> */
+        protected array $defaultValueStack = [];
+        protected ?\GraphQL\Type\Definition\Directive $directive = null;
+        protected ?\GraphQL\Type\Definition\Argument $argument = null;
+        /** @var mixed */
+        protected $enumValue;
         public function __construct(\GraphQL\Type\Schema $schema)
         {
         }
@@ -25180,8 +27260,7 @@ namespace GraphQL\Utils {
         /**
          * Given root type scans through all fields to find nested types.
          *
-         * Returns array where keys are for type name
-         * and value contains corresponding type instance.
+         * Returns array where keys are for type name and value contains corresponding type instance.
          *
          * Example output:
          * [
@@ -25229,6 +27308,15 @@ namespace GraphQL\Utils {
         }
         /** @return (\GraphQL\Type\Definition\CompositeType&\GraphQL\Type\Definition\Type)|null */
         public function getParentType(): ?\GraphQL\Type\Definition\CompositeType
+        {
+        }
+        /**
+         * Not exactly the same as the executor's definition of getFieldDef.
+         * In this statically evaluated environment we do not always have an Object type, and need to handle Interface and Union types.
+         *
+         * @throws \GraphQL\Error\InvariantViolation
+         */
+        protected static function getFieldDefinition(\GraphQL\Type\Schema $schema, \GraphQL\Type\Definition\Type $parentType, \GraphQL\Language\AST\FieldNode $fieldNode): ?\GraphQL\Type\Definition\FieldDefinition
         {
         }
         public function getDirective(): ?\GraphQL\Type\Definition\Directive
@@ -25319,8 +27407,7 @@ namespace GraphQL\Utils {
         {
         }
         /**
-         * Given an invalid input string and a list of valid options, returns a filtered
-         * list of valid options sorted based on their similarity with the input.
+         * Given an invalid input string and a list of valid options, returns a filtered list of valid options sorted based on their similarity with the input.
          *
          * @param array<string> $options
          *
@@ -25359,8 +27446,9 @@ namespace GraphQL\Utils {
         /**
          * Coerce the given value to match the given GraphQL Input Type.
          *
-         * Returns either a value which is valid for the provided type,
-         * or a list of encountered coercion errors.
+         * Returns either a value which is valid for the provided type, or a list of encountered coercion errors.
+         * Coercion stops once it has encountered $maxErrors errors.
+         * $maxErrors must be positive.
          *
          * @param mixed $value
          * @param \GraphQL\Type\Definition\InputType&\GraphQL\Type\Definition\Type $type
@@ -25371,7 +27459,7 @@ namespace GraphQL\Utils {
          *
          * @phpstan-return CoercedValue|CoercedErrors
          */
-        public static function coerceInputValue($value, \GraphQL\Type\Definition\InputType $type, ?array $path = null, ?\GraphQL\Type\Schema $schema = null): array
+        public static function coerceInputValue($value, \GraphQL\Type\Definition\InputType $type, ?array $path, ?\GraphQL\Type\Schema $schema, int $maxErrors): array
         {
         }
         /**
@@ -25384,33 +27472,91 @@ namespace GraphQL\Utils {
         protected static function ofParseValueError(\Throwable $error, string $typeName, ?array $path, $value): array
         {
         }
+        /**
+         * @param array<int, \GraphQL\Error\CoercionError> $errors
+         *
+         * @phpstan-return CoercedErrors
+         */
+        protected static function ofErrors(array $errors): array
+        {
+        }
+        /**
+         * @param mixed $value any value
+         *
+         * @phpstan-return CoercedValue
+         */
+        protected static function ofValue($value): array
+        {
+        }
+        /**
+         * @param array<int, \GraphQL\Error\CoercionError> $errors
+         * @param \GraphQL\Error\CoercionError|array<int, \GraphQL\Error\CoercionError> $errorOrErrors
+         *
+         * @return array<int, \GraphQL\Error\CoercionError>
+         */
+        protected static function add(array $errors, $errorOrErrors): array
+        {
+        }
     }
 }
 namespace GraphQL\Validator {
     /**
      * Implements the "Validation" section of the spec.
      *
-     * Validation runs synchronously, returning an array of encountered errors, or
-     * an empty array if no errors were encountered and the document is valid.
+     * Validation runs synchronously, returning an array of encountered errors, or an empty array if no errors were encountered and the document is valid.
      *
-     * A list of specific validation rules may be provided. If not provided, the
-     * default list of rules defined by the GraphQL specification will be used.
+     * A list of specific validation rules may be provided.
+     * If not provided, the default list of rules defined by the GraphQL specification will be used.
      *
-     * Each validation rule is an instance of GraphQL\Validator\Rules\ValidationRule
-     * which returns a visitor (see the [GraphQL\Language\Visitor API](class-reference.md#graphqllanguagevisitor)).
+     * Each validation rule is an instance of GraphQL\Validator\Rules\ValidationRule which returns a visitor (see the [GraphQL\Language\Visitor API](class-reference.md#graphqllanguagevisitor)).
      *
-     * Visitor methods are expected to return an instance of [GraphQL\Error\Error](class-reference.md#graphqlerrorerror),
-     * or array of such instances when invalid.
+     * Visitor methods are expected to return an instance of [GraphQL\Error\Error](class-reference.md#graphqlerrorerror), or array of such instances when invalid.
      *
-     * Optionally a custom TypeInfo instance may be provided. If not provided, one
-     * will be created from the provided schema.
+     * Optionally a custom TypeInfo instance may be provided.
+     * If not provided, one will be created from the provided schema.
+     * Do not reuse a TypeInfo after validation aborted.
+     *
+     * @phpstan-type ValidationOptions array{
+     *   maxErrors?: int,
+     *   maxFragmentWork?: int,
+     *   maxFieldComparisonWork?: int,
+     *   maxFieldConflicts?: int,
+     * }
+     *
+     * - **maxErrors**:
+     *   Validation aborts with an additional error once it finds more errors than this.
+     *   Defaults to 100.
+     * - **maxFragmentWork**:
+     *   Validation aborts with the error `Fragment work limit reached. Validation aborted.` once its rules walk more selections, fragment spreads, directives, arguments and variable usages than this while following fragments.
+     *   Defaults to 50000.
+     * - **maxFieldComparisonWork**:
+     *   Validation aborts with the error `Field comparison work limit reached. Validation aborted.` once OverlappingFieldsCanBeMerged compares more field pairs, fragment pairs, response names, arguments and types than this.
+     *   Defaults to 1000000.
+     * - **maxFieldConflicts**:
+     *   Validation aborts with the error `Field conflict limit reached. Validation aborted.` once OverlappingFieldsCanBeMerged finds more conflicting fields than this.
+     *   Defaults to 100.
      */
     class DocumentValidator
     {
+        public const DEFAULT_MAX_ERRORS = 100;
+        public const DEFAULT_MAX_FRAGMENT_WORK = 50000;
+        /** TODO lower to 500_000 like graphql-js in v16 */
+        public const DEFAULT_MAX_FIELD_COMPARISON_WORK = 1000000;
+        public const DEFAULT_MAX_FIELD_CONFLICTS = 100;
+        /** @var array<string, \GraphQL\Validator\Rules\ValidationRule> */
+        protected static array $rules = [];
+        /** @var array<class-string<\GraphQL\Validator\Rules\ValidationRule>, \GraphQL\Validator\Rules\ValidationRule> */
+        protected static array $defaultRules;
+        /** @var array<class-string<\GraphQL\Validator\Rules\QuerySecurityRule>, \GraphQL\Validator\Rules\QuerySecurityRule> */
+        protected static array $securityRules;
+        /** @var array<class-string<\GraphQL\Validator\Rules\ValidationRule>, \GraphQL\Validator\Rules\ValidationRule> */
+        protected static array $sdlRules;
+        protected static bool $initRules = false;
         /**
          * Validate a GraphQL query against a schema.
          *
          * @param array<\GraphQL\Validator\Rules\ValidationRule>|null $rules Defaults to using all available rules
+         * @param ValidationOptions $options
          *
          * @throws \Exception
          *
@@ -25418,7 +27564,7 @@ namespace GraphQL\Validator {
          *
          * @api
          */
-        public static function validate(\GraphQL\Type\Schema $schema, \GraphQL\Language\AST\DocumentNode $ast, ?array $rules = null, ?\GraphQL\Utils\TypeInfo $typeInfo = null): array
+        public static function validate(\GraphQL\Type\Schema $schema, \GraphQL\Language\AST\DocumentNode $ast, ?array $rules = null, ?\GraphQL\Utils\TypeInfo $typeInfo = null, array $options = []): array
         {
         }
         /**
@@ -25507,6 +27653,10 @@ namespace GraphQL\Validator {
         public static function assertValidSDLExtension(\GraphQL\Language\AST\DocumentNode $documentAST, \GraphQL\Type\Schema $schema): void
         {
         }
+        /** @param array<\GraphQL\Error\Error> $errors */
+        protected static function combineErrorMessages(array $errors): string
+        {
+        }
     }
     interface ValidationContext
     {
@@ -25517,11 +27667,12 @@ namespace GraphQL\Validator {
         public function getSchema(): ?\GraphQL\Type\Schema;
     }
     /**
-     * An instance of this class is passed as the "this" context to all validators,
-     * allowing access to commonly useful contextual information from within a
-     * validation rule.
+     * An instance of this class is passed as the "this" context to all validators.
+     * It allows access to commonly useful contextual information from within a validation rule.
      *
      * @phpstan-type VariableUsage array{node: \GraphQL\Language\AST\VariableNode, type: (\GraphQL\Type\Definition\Type&\GraphQL\Type\Definition\InputType)|null, defaultValue: mixed}
+     *
+     * @phpstan-import-type ValidationOptions from DocumentValidator
      */
     class QueryValidationContext implements \GraphQL\Validator\ValidationContext
     {
@@ -25529,10 +27680,72 @@ namespace GraphQL\Validator {
         protected \GraphQL\Language\AST\DocumentNode $ast;
         /** @var list<\GraphQL\Error\Error> */
         protected array $errors = [];
-        public function __construct(\GraphQL\Type\Schema $schema, \GraphQL\Language\AST\DocumentNode $ast, \GraphQL\Utils\TypeInfo $typeInfo)
+        protected \GraphQL\Utils\TypeInfo $typeInfo;
+        protected int $maxErrors;
+        protected bool $aborted = false;
+        protected int $remainingFragmentWork;
+        protected int $remainingFieldComparisonWork;
+        protected int $remainingFieldConflicts;
+        protected int $fieldComparisonDepth = 0;
+        /** @var array<string, \GraphQL\Language\AST\FragmentDefinitionNode> */
+        protected array $fragments;
+        /** @var \SplObjectStorage<\GraphQL\Language\AST\HasSelectionSet, array<int, \GraphQL\Language\AST\FragmentSpreadNode>> */
+        protected \SplObjectStorage $fragmentSpreads;
+        /** @var array<string, array<int, \GraphQL\Language\AST\FragmentDefinitionNode>> */
+        protected array $recursivelyReferencedFragments = [];
+        /** @var array<string, array<int, VariableUsage>> */
+        protected array $recursiveFragmentVariableUsages = [];
+        /** @var \SplObjectStorage<\GraphQL\Language\AST\HasSelectionSet, array<int, VariableUsage>> */
+        protected \SplObjectStorage $variableUsages;
+        /** @var \SplObjectStorage<\GraphQL\Language\AST\HasSelectionSet, array<int, VariableUsage>> */
+        protected \SplObjectStorage $recursiveVariableUsages;
+        /** @param ValidationOptions $options */
+        public function __construct(\GraphQL\Type\Schema $schema, \GraphQL\Language\AST\DocumentNode $ast, \GraphQL\Utils\TypeInfo $typeInfo, array $options = [])
         {
         }
+        /** @throws ValidationAborted */
         public function reportError(\GraphQL\Error\Error $error): void
+        {
+        }
+        /**
+         * Aborts validation once the fragment work of all rules exceeds the maxFragmentWork validation option.
+         *
+         * @throws ValidationAborted
+         */
+        public function spendFragmentWork(int $cost): void
+        {
+        }
+        /**
+         * Aborts validation once comparing fields for OverlappingFieldsCanBeMerged exceeds the maxFieldComparisonWork validation option.
+         *
+         * @throws ValidationAborted
+         */
+        public function spendFieldComparisonWork(int $cost): void
+        {
+        }
+        /**
+         * Aborts validation once OverlappingFieldsCanBeMerged finds more conflicts than the maxFieldConflicts validation option.
+         *
+         * @param array<\GraphQL\Language\AST\Node> $nodes
+         *
+         * @throws ValidationAborted
+         */
+        public function countFieldConflict(array $nodes): void
+        {
+        }
+        /**
+         * Aborts validation once OverlappingFieldsCanBeMerged nests comparisons deeper than the parser recursion limit, before the call stack overflows.
+         *
+         * @throws ValidationAborted
+         */
+        public function enterFieldComparison(): void
+        {
+        }
+        public function leaveFieldComparison(): void
+        {
+        }
+        /** @throws ValidationAborted */
+        protected function abort(\GraphQL\Error\Error $error): void
         {
         }
         /** @return list<\GraphQL\Error\Error> */
@@ -25553,8 +27766,88 @@ namespace GraphQL\Validator {
         public function getRecursiveVariableUsages(\GraphQL\Language\AST\OperationDefinitionNode $operation): array
         {
         }
-        /** @return array<int, \GraphQL\Language\AST\FragmentDefinitionNode> */
+        /**
+         * @throws \Exception
+         *
+         * @phpstan-return array<int, VariableUsage>
+         */
+        protected function computeRecursiveVariableUsages(\GraphQL\Language\AST\OperationDefinitionNode $operation): array
+        {
+        }
+        /**
+         * @throws \Exception
+         *
+         * @phpstan-return array<int, VariableUsage>
+         */
+        protected function computeFragmentVariableUsages(\GraphQL\Language\AST\OperationDefinitionNode $operation): array
+        {
+        }
+        /**
+         * @param \GraphQL\Language\AST\HasSelectionSet&\GraphQL\Language\AST\Node $node
+         *
+         * @throws \Exception
+         *
+         * @phpstan-return array<int, VariableUsage>
+         */
+        protected function getVariableUsages(\GraphQL\Language\AST\HasSelectionSet $node): array
+        {
+        }
+        /**
+         * @param \GraphQL\Language\AST\HasSelectionSet&\GraphQL\Language\AST\Node $node
+         *
+         * @throws \Exception
+         *
+         * @phpstan-return array<int, VariableUsage>
+         */
+        protected function computeVariableUsages(\GraphQL\Language\AST\HasSelectionSet $node): array
+        {
+        }
+        /**
+         * @throws ValidationAborted
+         *
+         * @return array<int, \GraphQL\Language\AST\FragmentDefinitionNode>
+         */
         public function getRecursivelyReferencedFragments(\GraphQL\Language\AST\OperationDefinitionNode $operation): array
+        {
+        }
+        /**
+         * @param array<int, \GraphQL\Language\AST\OperationDefinitionNode> $operations
+         *
+         * @throws ValidationAborted
+         *
+         * @return array<int, \GraphQL\Language\AST\FragmentDefinitionNode>
+         */
+        public function getRecursivelyReferencedFragmentsForOperations(array $operations): array
+        {
+        }
+        /**
+         * @throws ValidationAborted
+         *
+         * @return array<int, \GraphQL\Language\AST\FragmentDefinitionNode>
+         */
+        protected function computeRecursivelyReferencedFragments(\GraphQL\Language\AST\OperationDefinitionNode $operation): array
+        {
+        }
+        /**
+         * @param array<int, \GraphQL\Language\AST\OperationDefinitionNode> $operations
+         *
+         * @throws ValidationAborted
+         *
+         * @return array<int, \GraphQL\Language\AST\FragmentDefinitionNode>
+         */
+        protected function computeRecursivelyReferencedFragmentsForOperations(array $operations): array
+        {
+        }
+        /** @param array<int, \GraphQL\Language\AST\OperationDefinitionNode> $operations */
+        protected function fragmentNamesKey(array $operations): string
+        {
+        }
+        /**
+         * @param array<int, \GraphQL\Language\AST\OperationDefinitionNode> $operations
+         *
+         * @return array<string, true>
+         */
+        protected function spreadFragmentNames(array $operations): array
         {
         }
         /**
@@ -25563,6 +27856,14 @@ namespace GraphQL\Validator {
          * @return array<int, \GraphQL\Language\AST\FragmentSpreadNode>
          */
         public function getFragmentSpreads(\GraphQL\Language\AST\HasSelectionSet $node): array
+        {
+        }
+        /**
+         * @param \GraphQL\Language\AST\OperationDefinitionNode|\GraphQL\Language\AST\FragmentDefinitionNode $node
+         *
+         * @return array<int, \GraphQL\Language\AST\FragmentSpreadNode>
+         */
+        protected function computeFragmentSpreads(\GraphQL\Language\AST\HasSelectionSet $node): array
         {
         }
         public function getFragment(string $name): ?\GraphQL\Language\AST\FragmentDefinitionNode
@@ -25621,8 +27922,7 @@ namespace GraphQL\Validator\Rules {
     /**
      * Executable definitions.
      *
-     * A GraphQL document is only valid for execution if all definitions are either
-     * operation or fragment definitions.
+     * A GraphQL document is only valid for execution if all definitions are either operation or fragment definitions.
      */
     class ExecutableDefinitions extends \GraphQL\Validator\Rules\ValidationRule
     {
@@ -25639,10 +27939,8 @@ namespace GraphQL\Validator\Rules {
         {
         }
         /**
-         * Go through all implementations of a type, as well as the interfaces
-         * that it implements. If any of those types include the provided field,
-         * suggest them, sorted by how often the type is referenced, starting
-         * with interfaces.
+         * Go through all implementations of a type, as well as the interfaces that it implements.
+         * If any of those types include the provided field, suggest them, sorted by how often the type is referenced, starting with interfaces.
          *
          * @throws \GraphQL\Error\InvariantViolation
          *
@@ -25652,8 +27950,7 @@ namespace GraphQL\Validator\Rules {
         {
         }
         /**
-         * For the field name provided, determine if there are any similar field names
-         * that may be the result of a typo.
+         * For the field name provided, determine if there are any similar field names that may be the result of a typo.
          *
          * @throws \GraphQL\Error\InvariantViolation
          *
@@ -25685,8 +27982,7 @@ namespace GraphQL\Validator\Rules {
     /**
      * Known argument names.
      *
-     * A GraphQL field is only valid if all supplied arguments are defined by
-     * that field.
+     * A GraphQL field is only valid if all supplied arguments are defined by that field.
      */
     class KnownArgumentNames extends \GraphQL\Validator\Rules\ValidationRule
     {
@@ -25702,8 +27998,7 @@ namespace GraphQL\Validator\Rules {
     /**
      * Known argument names on directives.
      *
-     * A GraphQL directive is only valid if all supplied arguments are defined by
-     * that field.
+     * A GraphQL directive is only valid if all supplied arguments are defined by that field.
      *
      * @phpstan-import-type VisitorArray from \GraphQL\Language\Visitor
      */
@@ -25778,8 +28073,7 @@ namespace GraphQL\Validator\Rules {
     /**
      * Known type names.
      *
-     * A GraphQL document is only valid if referenced types (specifically
-     * variable definitions and fragment conditions) are defined by the type schema.
+     * A GraphQL document is only valid if referenced types (specifically variable definitions and fragment conditions) are defined by the type schema.
      *
      * @phpstan-import-type VisitorArray from \GraphQL\Language\Visitor
      */
@@ -25803,8 +28097,7 @@ namespace GraphQL\Validator\Rules {
     /**
      * Lone anonymous operation.
      *
-     * A GraphQL document is only valid if when it contains an anonymous operation
-     * (the query shorthand) that it contains only that one operation definition.
+     * A GraphQL document is only valid if when it contains an anonymous operation (the query shorthand) that it contains only that one operation definition.
      */
     class LoneAnonymousOperation extends \GraphQL\Validator\Rules\ValidationRule
     {
@@ -25834,6 +28127,7 @@ namespace GraphQL\Validator\Rules {
     }
     class NoFragmentCycles extends \GraphQL\Validator\Rules\ValidationRule
     {
+        protected const MAX_CYCLE_DETAIL_LENGTH = 1000;
         /** @var array<string, bool> */
         protected array $visitedFrags;
         /** @var array<int, \GraphQL\Language\AST\FragmentSpreadNode> */
@@ -25843,17 +28137,32 @@ namespace GraphQL\Validator\Rules {
         public function getVisitor(\GraphQL\Validator\QueryValidationContext $context): array
         {
         }
-        protected function detectCycleRecursive(\GraphQL\Language\AST\FragmentDefinitionNode $fragment, \GraphQL\Validator\QueryValidationContext $context): void
+        /** @throws \GraphQL\Validator\ValidationAborted */
+        protected function detectCycles(\GraphQL\Language\AST\FragmentDefinitionNode $fragment, \GraphQL\Validator\QueryValidationContext $context): void
+        {
+        }
+        /**
+         * @throws \GraphQL\Validator\ValidationAborted
+         *
+         * @return list<\GraphQL\Language\AST\FragmentSpreadNode>|null
+         */
+        protected function enterFragment(\GraphQL\Language\AST\FragmentDefinitionNode $fragment, \GraphQL\Validator\QueryValidationContext $context): ?array
+        {
+        }
+        /** @throws \GraphQL\Validator\ValidationAborted */
+        protected function reportCycle(string $spreadName, int $cycleIndex, \GraphQL\Validator\QueryValidationContext $context): void
         {
         }
         /** @param array<string> $spreadNames */
         public static function cycleErrorMessage(string $fragName, array $spreadNames = []): string
         {
         }
+        protected static function abbreviate(string $text): string
+        {
+        }
     }
     /**
-     * A GraphQL operation is only valid if all variables encountered, both directly
-     * and via fragment spreads, are defined by that operation.
+     * A GraphQL operation is only valid if all variables encountered, both directly and via fragment spreads, are defined by that operation.
      */
     class NoUndefinedVariables extends \GraphQL\Validator\Rules\ValidationRule
     {
@@ -25915,33 +28224,39 @@ namespace GraphQL\Validator\Rules {
      */
     class OverlappingFieldsCanBeMerged extends \GraphQL\Validator\Rules\ValidationRule
     {
-        public const DEFAULT_MAX_COMPARISON_COUNT = 100000;
+        protected const MAX_CONFLICT_DETAIL_LENGTH = 1000;
+        protected const MAX_CONFLICT_NODES = 20;
         /**
-         * A memoization for when two fragments are compared "between" each other for
-         * conflicts. Two fragments may be compared many times, so memoizing this can
-         * dramatically improve the performance of this validator.
+         * A memoization for when two fragments are compared "between" each other for conflicts.
+         * Two fragments may be compared many times, so memoizing this can dramatically improve the performance of this validator.
          */
         protected \GraphQL\Utils\PairSet $comparedFragmentPairs;
         /**
-         * A cache for the "field map" and list of fragment names found in any given
-         * selection set. Selection sets may be asked for this information multiple
-         * times, so this improves the performance of this validator.
+         * A cache for the "field map" and list of fragment names found in any given selection set, by parent type id.
+         * Selection sets may be asked for this information multiple times, so this improves the performance of this validator.
+         * A programmatically built document can share a selection set between types.
          *
-         * @phpstan-var \SplObjectStorage<\GraphQL\Language\AST\SelectionSetNode, array{FieldMap, array<int, string>}>
+         * @phpstan-var array<int, \SplObjectStorage<\GraphQL\Language\AST\SelectionSetNode, array{FieldMap, array<int, string>}>>
          */
-        protected \SplObjectStorage $cachedFieldsAndFragmentNames;
-        protected int $comparisonCount;
-        protected int $comparisonLimit;
-        public function __construct(int $comparisonLimit = self::DEFAULT_MAX_COMPARISON_COUNT)
-        {
-        }
+        protected array $cachedFieldsAndFragmentNames;
+        /** @phpstan-var \SplObjectStorage<\GraphQL\Language\AST\FragmentDefinitionNode, array{FieldMap, array<int, string>}> */
+        protected \SplObjectStorage $cachedFragmentFieldsAndFragmentNames;
+        /** @phpstan-var \SplObjectStorage<\GraphQL\Language\AST\SelectionSetNode, string> */
+        protected \SplObjectStorage $selectionSetFingerprints;
+        /** @phpstan-var \SplObjectStorage<\GraphQL\Language\AST\Node, string> */
+        protected \SplObjectStorage $printedValues;
+        /** @var array<int, array<int, bool>> */
+        protected array $sameFieldArguments;
         public function getVisitor(\GraphQL\Validator\QueryValidationContext $context): array
         {
         }
+        /** The rule instance is shared between validations, so its caches must not outlive one. */
+        protected function resetValidationState(): void
+        {
+        }
         /**
-         * Find all conflicts found "within" a selection set, including those found
-         * via spreading in fragments. Called when visiting each SelectionSet in the
-         * GraphQL Document.
+         * Find all conflicts found "within" a selection set, including those found via spreading in fragments.
+         * Called when visiting each SelectionSet in the GraphQL Document.
          *
          * @throws \Exception
          *
@@ -25951,9 +28266,7 @@ namespace GraphQL\Validator\Rules {
         {
         }
         /**
-         * Given a selection set, return the collection of fields (a mapping of response
-         * name to field ASTs and definitions) as well as a list of fragment names
-         * referenced via fragment spreads.
+         * Given a selection set, return the collection of fields (a mapping of response name to field ASTs and definitions) as well as a list of fragment names referenced via fragment spreads.
          *
          * @throws \Exception
          *
@@ -25963,61 +28276,49 @@ namespace GraphQL\Validator\Rules {
         {
         }
         /**
+         * @throws \Exception
+         *
+         * @return array{FieldMap, array<int, string>}
+         */
+        protected function collectFieldsAndFragmentNames(\GraphQL\Validator\QueryValidationContext $context, ?\GraphQL\Type\Definition\Type $parentType, \GraphQL\Language\AST\SelectionSetNode $selectionSet): array
+        {
+        }
+        /**
          * Algorithm:.
          *
-         * Conflicts occur when two fields exist in a query which will produce the same
-         * response name, but represent differing values, thus creating a conflict.
-         * The algorithm below finds all conflicts via making a series of comparisons
-         * between fields. In order to compare as few fields as possible, this makes
-         * a series of comparisons "within" sets of fields and "between" sets of fields.
+         * Conflicts occur when two fields exist in a query which will produce the same response name, but represent differing values, thus creating a conflict.
+         * The algorithm below finds all conflicts via making a series of comparisons between fields.
+         * In order to compare as few fields as possible, this makes a series of comparisons "within" sets of fields and "between" sets of fields.
          *
-         * Given any selection set, a collection produces both a set of fields by
-         * also including all inline fragments, as well as a list of fragments
-         * referenced by fragment spreads.
+         * Given any selection set, a collection produces both a set of fields by also including all inline fragments, as well as a list of fragments referenced by fragment spreads.
          *
-         * A) Each selection set represented in the document first compares "within" its
-         * collected set of fields, finding any conflicts between every pair of
-         * overlapping fields.
-         * Note: This is the *only time* that a the fields "within" a set are compared
-         * to each other. After this only fields "between" sets are compared.
+         * A) Each selection set represented in the document first compares "within" its collected set of fields.
+         * It finds any conflicts between every pair of overlapping fields.
+         * Note: This is the *only time* that a the fields "within" a set are compared to each other.
+         * After this only fields "between" sets are compared.
          *
-         * B) Also, if any fragment is referenced in a selection set, then a
-         * comparison is made "between" the original set of fields and the
-         * referenced fragment.
+         * B) Also, if any fragment is referenced in a selection set, then a comparison is made "between" the original set of fields and the referenced fragment.
          *
-         * C) Also, if multiple fragments are referenced, then comparisons
-         * are made "between" each referenced fragment.
+         * C) Also, if multiple fragments are referenced, then comparisons are made "between" each referenced fragment.
          *
-         * D) When comparing "between" a set of fields and a referenced fragment, first
-         * a comparison is made between each field in the original set of fields and
-         * each field in the the referenced set of fields.
+         * D) When comparing "between" a set of fields and a referenced fragment, first a comparison is made between each field in the original set of fields and each field in the the referenced set of fields.
          *
-         * E) Also, if any fragment is referenced in the referenced selection set,
-         * then a comparison is made "between" the original set of fields and the
-         * referenced fragment (recursively referring to step D).
+         * E) Also, if any fragment is referenced in the referenced selection set, then a comparison is made "between" the original set of fields and the referenced fragment (recursively referring to step D).
          *
-         * F) When comparing "between" two fragments, first a comparison is made between
-         * each field in the first referenced set of fields and each field in the the
-         * second referenced set of fields.
+         * F) When comparing "between" two fragments, first a comparison is made between each field in the first referenced set of fields and each field in the the second referenced set of fields.
          *
-         * G) Also, any fragments referenced by the first must be compared to the
-         * second, and any fragments referenced by the second must be compared to the
-         * first (recursively referring to step F).
+         * G) Also, any fragments referenced by the first must be compared to the second.
+         * Any fragments referenced by the second must be compared to the first (recursively referring to step F).
          *
-         * H) When comparing two fields, if both have selection sets, then a comparison
-         * is made "between" both selection sets, first comparing the set of fields in
-         * the first selection set with the set of fields in the second.
+         * H) When comparing two fields, if both have selection sets, then a comparison is made "between" both selection sets.
+         * It first compares the set of fields in the first selection set with the set of fields in the second.
          *
-         * I) Also, if any fragment is referenced in either selection set, then a
-         * comparison is made "between" the other set of fields and the
-         * referenced fragment.
+         * I) Also, if any fragment is referenced in either selection set, then a comparison is made "between" the other set of fields and the referenced fragment.
          *
-         * J) Also, if two fragments are referenced in both selection sets, then a
-         * comparison is made "between" the two fragments.
+         * J) Also, if two fragments are referenced in both selection sets, then a comparison is made "between" the two fragments.
          */
         /**
-         * Given a reference to a fragment, return the represented collection of fields
-         * as well as a list of nested fragment names referenced via fragment spreads.
+         * Given a reference to a fragment, return the represented collection of fields as well as a list of nested fragment names referenced via fragment spreads.
          *
          * @param array<string, bool> $fragmentNames
          *
@@ -26058,9 +28359,16 @@ namespace GraphQL\Validator\Rules {
         protected function fieldFingerprint(array $field): string
         {
         }
+        /** @throws \JsonException */
+        protected function selectionSetFingerprint(\GraphQL\Language\AST\SelectionSetNode $selectionSet): string
+        {
+        }
+        /** @throws \JsonException */
+        protected function computeSelectionSetFingerprint(\GraphQL\Language\AST\SelectionSetNode $selectionSet): string
+        {
+        }
         /**
-         * Determines if there is a conflict between two particular fields, including
-         * comparing their sub-fields.
+         * Determines if there is a conflict between two particular fields, including comparing their sub-fields.
          *
          * @param array{\GraphQL\Type\Definition\Type|null, \GraphQL\Language\AST\FieldNode, \GraphQL\Type\Definition\FieldDefinition|null} $field1
          * @param array{\GraphQL\Type\Definition\Type|null, \GraphQL\Language\AST\FieldNode, \GraphQL\Type\Definition\FieldDefinition|null} $field2
@@ -26073,31 +28381,52 @@ namespace GraphQL\Validator\Rules {
         {
         }
         /**
+         * @throws \GraphQL\Validator\ValidationAborted
+         *
+         * @phpstan-return Conflict
+         */
+        protected function leafConflict(\GraphQL\Validator\QueryValidationContext $context, string $responseName, string $reason, \GraphQL\Language\AST\FieldNode $ast1, \GraphQL\Language\AST\FieldNode $ast2): array
+        {
+        }
+        /**
+         * @throws \JsonException
+         * @throws \GraphQL\Validator\ValidationAborted
+         */
+        protected function fieldsHaveSameArguments(\GraphQL\Validator\QueryValidationContext $context, \GraphQL\Language\AST\FieldNode $ast1, \GraphQL\Language\AST\FieldNode $ast2): bool
+        {
+        }
+        /**
          * @param \GraphQL\Language\AST\NodeList<\GraphQL\Language\AST\ArgumentNode> $arguments1 keep
          * @param \GraphQL\Language\AST\NodeList<\GraphQL\Language\AST\ArgumentNode> $arguments2 keep
          *
          * @throws \JsonException
+         * @throws \GraphQL\Validator\ValidationAborted
          */
-        protected function sameArguments(\GraphQL\Language\AST\NodeList $arguments1, \GraphQL\Language\AST\NodeList $arguments2): bool
+        protected function sameArguments(\GraphQL\Validator\QueryValidationContext $context, \GraphQL\Language\AST\NodeList $arguments1, \GraphQL\Language\AST\NodeList $arguments2): bool
         {
         }
         /** @throws \JsonException */
         protected function sameValue(\GraphQL\Language\AST\Node $value1, \GraphQL\Language\AST\Node $value2): bool
         {
         }
-        /**
-         * Two types conflict if both types could not apply to a value simultaneously.
-         *
-         * Composite types are ignored as their individual field types will be compared
-         * later recursively. However, List and Non-Null types must match.
-         */
-        protected function doTypesConflict(\GraphQL\Type\Definition\Type $type1, \GraphQL\Type\Definition\Type $type2): bool
+        /** @throws \JsonException */
+        protected function printedValue(\GraphQL\Language\AST\Node $value): string
         {
         }
         /**
-         * Find all conflicts found between two selection sets, including those found
-         * via spreading in fragments. Called when determining if conflicts exist
-         * between the sub-fields of two overlapping fields.
+         * Two types conflict if both types could not apply to a value simultaneously.
+         *
+         * Composite types are ignored as their individual field types will be compared later recursively.
+         * However, List and Non-Null types must match.
+         *
+         * @throws \GraphQL\Validator\ValidationAborted
+         */
+        protected function doTypesConflict(\GraphQL\Validator\QueryValidationContext $context, \GraphQL\Type\Definition\Type $type1, \GraphQL\Type\Definition\Type $type2): bool
+        {
+        }
+        /**
+         * Find all conflicts found between two selection sets, including those found via spreading in fragments.
+         * Called when determining if conflicts exist between the sub-fields of two overlapping fields.
          *
          * @throws \Exception
          *
@@ -26107,11 +28436,10 @@ namespace GraphQL\Validator\Rules {
         {
         }
         /**
-         * Collect all Conflicts between two collections of fields. This is similar to,
-         * but different from the `collectConflictsWithin` function above. This check
-         * assumes that `collectConflictsWithin` has already been called on each
-         * provided collection of fields. This is true because this validator traverses
-         * each individual selection set.
+         * Collect all Conflicts between two collections of fields.
+         * This is similar to, but different from the `collectConflictsWithin` function above.
+         * This check assumes that `collectConflictsWithin` has already been called on each provided collection of fields.
+         * This is true because this validator traverses each individual selection set.
          *
          * @phpstan-param array<int, Conflict> $conflicts
          * @phpstan-param FieldMap $fieldMap1
@@ -26123,8 +28451,7 @@ namespace GraphQL\Validator\Rules {
         {
         }
         /**
-         * Collect all conflicts found between a set of fields and a fragment reference
-         * including via spreading in any nested fragments.
+         * Collect all conflicts found between a set of fields and a fragment reference including via spreading in any nested fragments.
          *
          * @param array<string, true> $comparedFragments
          *
@@ -26137,8 +28464,7 @@ namespace GraphQL\Validator\Rules {
         {
         }
         /**
-         * Given a reference to a fragment, return the represented collection of fields
-         * as well as a list of nested fragment names referenced via fragment spreads.
+         * Given a reference to a fragment, return the represented collection of fields as well as a list of nested fragment names referenced via fragment spreads.
          *
          * @throws \Exception
          *
@@ -26148,8 +28474,7 @@ namespace GraphQL\Validator\Rules {
         {
         }
         /**
-         * Collect all conflicts found between two fragments, including via spreading in
-         * any nested fragments.
+         * Collect all conflicts found between two fragments, including via spreading in any nested fragments.
          *
          * @phpstan-param array<int, Conflict> $conflicts
          *
@@ -26169,6 +28494,17 @@ namespace GraphQL\Validator\Rules {
         {
         }
         /**
+         * Keeps the deepest fields, like graphql-js, so locations stay bounded.
+         *
+         * @phpstan-param array<int, Conflict> $conflicts
+         * @phpstan-param 1|2 $side
+         *
+         * @return array<int, \GraphQL\Language\AST\FieldNode>
+         */
+        protected function conflictNodes(\GraphQL\Language\AST\FieldNode $ast, array $conflicts, int $side): array
+        {
+        }
+        /**
          * @param string|array $reasonOrReasons
          *
          * @phpstan-param ReasonOrReasons $reasonOrReasons
@@ -26182,6 +28518,9 @@ namespace GraphQL\Validator\Rules {
          * @phpstan-param ReasonOrReasons $reasonOrReasons
          */
         public static function reasonMessage($reasonOrReasons): string
+        {
+        }
+        protected static function abbreviate(string $text): string
         {
         }
     }
@@ -26224,6 +28563,18 @@ namespace GraphQL\Validator\Rules {
         public function getSDLVisitor(\GraphQL\Validator\SDLValidationContext $context): array
         {
         }
+        /** @throws \GraphQL\Error\InvariantViolation */
+        protected static function defKindToExtKind(string $kind): string
+        {
+        }
+        /** @throws \GraphQL\Error\InvariantViolation */
+        protected static function typeToExtKind(\GraphQL\Type\Definition\NamedType $type): string
+        {
+        }
+        /** @throws \GraphQL\Error\InvariantViolation */
+        protected static function extensionKindToTypeName(string $kind): string
+        {
+        }
     }
     class ProvidedRequiredArguments extends \GraphQL\Validator\Rules\ValidationRule
     {
@@ -26238,8 +28589,7 @@ namespace GraphQL\Validator\Rules {
     /**
      * Provided required arguments on directives.
      *
-     * A directive is only valid if all required (non-null without a
-     * default value) field arguments have been provided.
+     * A directive is only valid if all required (non-null without a default value) field arguments have been provided.
      *
      * @phpstan-import-type VisitorArray from \GraphQL\Language\Visitor
      */
@@ -26270,7 +28620,7 @@ namespace GraphQL\Validator\Rules {
         }
     }
     /**
-     * @phpstan-import-type ASTAndDefs from QuerySecurityRule
+     * @deprecated use the maxQueryComplexity execution option or Complexity::calculate(), which analyze only the operation to execute
      */
     class QueryComplexity extends \GraphQL\Validator\Rules\QuerySecurityRule
     {
@@ -26278,16 +28628,32 @@ namespace GraphQL\Validator\Rules {
         protected int $queryComplexity;
         /** @var array<string, mixed> */
         protected array $rawVariableValues = [];
+        protected int $maxCoercionErrors = \GraphQL\Executor\Values::DEFAULT_MAX_ERRORS;
         /** @var \GraphQL\Language\AST\NodeList<\GraphQL\Language\AST\VariableDefinitionNode> */
         protected \GraphQL\Language\AST\NodeList $variableDefs;
-        /** @phpstan-var ASTAndDefs */
-        protected \ArrayObject $fieldNodeAndDefs;
         protected \GraphQL\Validator\QueryValidationContext $context;
+        /** @var \SplObjectStorage<\GraphQL\Language\AST\FieldNode, \GraphQL\Type\Definition\FieldDefinition|null> */
+        protected \SplObjectStorage $fieldDefinitions;
+        /** @var array<string, mixed>|null Lazily coerced variable values; reset per operation. */
+        protected ?array $coercedVariableValues = null;
+        /**
+         * Did variable coercion fail for this document?
+         *
+         * The errors have been reported to the context, so complexity analysis is abandoned.
+         */
+        protected bool $variableCoercionFailed = false;
+        /** @var array<string, int> */
+        protected array $fragmentComplexities = [];
+        protected int $fragmentDepth = 0;
         /** @throws \InvalidArgumentException */
         public function __construct(int $maxQueryComplexity)
         {
         }
         public function getVisitor(\GraphQL\Validator\QueryValidationContext $context): array
+        {
+        }
+        /** @return iterable<\GraphQL\Language\AST\OperationDefinitionNode> */
+        protected function analyzedOperations(\GraphQL\Language\AST\DocumentNode $document): iterable
         {
         }
         /** @throws \Exception */
@@ -26296,6 +28662,25 @@ namespace GraphQL\Validator\Rules {
         }
         /** @throws \Exception */
         protected function nodeComplexity(\GraphQL\Language\AST\SelectionNode $node): int
+        {
+        }
+        /** @throws \Exception */
+        protected function fragmentComplexity(\GraphQL\Language\AST\FragmentDefinitionNode $fragment): int
+        {
+        }
+        /**
+         * Counts every value node, so a list literal costs its length.
+         *
+         * @throws \Exception
+         */
+        protected static function argumentValueNodeCount(\GraphQL\Language\AST\FieldNode $node): int
+        {
+        }
+        /** @throws \GraphQL\Validator\ValidationAborted */
+        protected function spendFragmentWorkInsideFragment(int $cost): void
+        {
+        }
+        protected static function saturatingAdd(int $augend, int $addend): int
         {
         }
         protected function fieldDefinition(\GraphQL\Language\AST\FieldNode $field): ?\GraphQL\Type\Definition\FieldDefinition
@@ -26311,12 +28696,28 @@ namespace GraphQL\Validator\Rules {
         protected function directiveExcludesField(\GraphQL\Language\AST\FieldNode $node): bool
         {
         }
+        /**
+         * Coerce variable values once per operation and cache them.
+         *
+         * Returns `null` when coercion failed, in which case the coercion errors have been reported to the validation context.
+         *
+         * @throws \Exception
+         * @throws \GraphQL\Error\InvariantViolation
+         *
+         * @return array<string, mixed>|null
+         */
+        protected function getCoercedVariableValues(): ?array
+        {
+        }
         /** @return array<string, mixed> */
         public function getRawVariableValues(): array
         {
         }
         /** @param array<string, mixed>|null $rawVariableValues */
         public function setRawVariableValues(?array $rawVariableValues = null): void
+        {
+        }
+        public function setMaxCoercionErrors(int $maxCoercionErrors): void
         {
         }
         /**
@@ -26332,14 +28733,16 @@ namespace GraphQL\Validator\Rules {
         {
         }
         /**
-         * Complexity of the first operation exceeding the defined limit, or, in case no operation
-         * exceeds the limit, complexity of the last defined operation.
+         * Complexity of the first analyzed operation exceeding the defined limit.
+         * In case no operation exceeds the limit, complexity of the last analyzed operation.
          */
         public function getQueryComplexity(): int
         {
         }
         /**
-         * Set max query complexity. If equal to 0 no check is done. Must be greater or equal to 0.
+         * Set max query complexity.
+         * If equal to 0 no check is done.
+         * Must be greater or equal to 0.
          *
          * @throws \InvalidArgumentException
          */
@@ -26355,8 +28758,12 @@ namespace GraphQL\Validator\Rules {
     }
     class QueryDepth extends \GraphQL\Validator\Rules\QuerySecurityRule
     {
+        protected const NO_NESTED_SELECTION = -1;
         /** @var array<string, bool> Fragment names which are already calculated in recursion */
         protected array $calculatedFragments = [];
+        /** @var array<string, array{int, bool}> Max depth of fragments relative to their spread, and whether they reach a cycle */
+        protected array $fragmentDepths = [];
+        protected bool $fragmentCycleFound = false;
         protected int $maxQueryDepth;
         /** @throws \InvalidArgumentException */
         public function __construct(int $maxQueryDepth)
@@ -26365,18 +28772,27 @@ namespace GraphQL\Validator\Rules {
         public function getVisitor(\GraphQL\Validator\QueryValidationContext $context): array
         {
         }
-        /** @param \GraphQL\Language\AST\OperationDefinitionNode|\GraphQL\Language\AST\FieldNode|\GraphQL\Language\AST\InlineFragmentNode|\GraphQL\Language\AST\FragmentDefinitionNode $node */
+        /**
+         * @param \GraphQL\Language\AST\OperationDefinitionNode|\GraphQL\Language\AST\FieldNode|\GraphQL\Language\AST\InlineFragmentNode|\GraphQL\Language\AST\FragmentDefinitionNode $node
+         *
+         * @phpstan-impure
+         */
         protected function fieldDepth(\GraphQL\Language\AST\Node $node, int $depth = 0, int $maxDepth = 0): int
         {
         }
         protected function nodeDepth(\GraphQL\Language\AST\Node $node, int $depth = 0, int $maxDepth = 0): int
         {
         }
+        protected function fragmentDepth(\GraphQL\Language\AST\FragmentDefinitionNode $fragment): int
+        {
+        }
         public function getMaxQueryDepth(): int
         {
         }
         /**
-         * Set max query depth. If equal to 0 no check is done. Must be greater or equal to 0.
+         * Set max query depth.
+         * If equal to 0 no check is done.
+         * Must be greater or equal to 0.
          *
          * @throws \InvalidArgumentException
          */
@@ -26407,6 +28823,24 @@ namespace GraphQL\Validator\Rules {
         public function getVisitor(\GraphQL\Validator\QueryValidationContext $context): array
         {
         }
+        /**
+         * @param array<string, array<int, \GraphQL\Language\AST\FieldNode>> $groupedFieldSet
+         * @param array<string, true> $visitedFragments
+         * @param array<int, \GraphQL\Language\AST\DirectiveNode> $forbiddenDirectiveNodes
+         *
+         * @throws \Exception
+         */
+        protected static function collectFields(\GraphQL\Validator\QueryValidationContext $context, \GraphQL\Type\Definition\ObjectType $runtimeType, \GraphQL\Language\AST\SelectionSetNode $selectionSet, array &$groupedFieldSet, array &$visitedFragments, array &$forbiddenDirectiveNodes): void
+        {
+        }
+        /**
+         * @param \GraphQL\Language\AST\InlineFragmentNode|\GraphQL\Language\AST\FragmentDefinitionNode $fragment
+         *
+         * @throws \Exception
+         */
+        protected static function doesFragmentConditionMatch(\GraphQL\Type\Schema $schema, \GraphQL\Language\AST\Node $fragment, \GraphQL\Type\Definition\ObjectType $type): bool
+        {
+        }
         public static function multipleFieldsInOperation(?string $operationName): string
         {
         }
@@ -26426,6 +28860,10 @@ namespace GraphQL\Validator\Rules {
     class UniqueArgumentDefinitionNames extends \GraphQL\Validator\Rules\ValidationRule
     {
         public function getSDLVisitor(\GraphQL\Validator\SDLValidationContext $context): array
+        {
+        }
+        /** @param \GraphQL\Language\AST\NodeList<\GraphQL\Language\AST\InputValueDefinitionNode> $arguments */
+        protected static function checkArgUniqueness(string $parentName, \GraphQL\Language\AST\NodeList $arguments, \GraphQL\Validator\SDLValidationContext $context): \GraphQL\Language\VisitorOperation
         {
         }
     }
@@ -26464,8 +28902,7 @@ namespace GraphQL\Validator\Rules {
     /**
      * Unique directive names per location.
      *
-     * A GraphQL document is only valid if all non-repeatable directives at
-     * a given location are uniquely named.
+     * A GraphQL document is only valid if all non-repeatable directives at a given location are uniquely named.
      *
      * @phpstan-import-type VisitorArray from \GraphQL\Language\Visitor
      */
@@ -26505,6 +28942,10 @@ namespace GraphQL\Validator\Rules {
     class UniqueFieldDefinitionNames extends \GraphQL\Validator\Rules\ValidationRule
     {
         public function getSDLVisitor(\GraphQL\Validator\SDLValidationContext $context): array
+        {
+        }
+        /** @throws \GraphQL\Error\InvariantViolation */
+        protected static function hasField(?\GraphQL\Type\Definition\NamedType $type, string $fieldName): bool
         {
         }
     }
@@ -26589,8 +29030,7 @@ namespace GraphQL\Validator\Rules {
     /**
      * Value literals of correct type.
      *
-     * A GraphQL document is only valid if all value literals are of the type
-     * expected at their position.
+     * A GraphQL document is only valid if all value literals are of the type expected at their position.
      */
     class ValuesOfCorrectType extends \GraphQL\Validator\Rules\ValidationRule
     {
@@ -26601,6 +29041,7 @@ namespace GraphQL\Validator\Rules {
          * @param \GraphQL\Language\AST\VariableNode|\GraphQL\Language\AST\NullValueNode|\GraphQL\Language\AST\IntValueNode|\GraphQL\Language\AST\FloatValueNode|\GraphQL\Language\AST\StringValueNode|\GraphQL\Language\AST\BooleanValueNode|\GraphQL\Language\AST\EnumValueNode|\GraphQL\Language\AST\ListValueNode|\GraphQL\Language\AST\ObjectValueNode $node
          *
          * @throws \JsonException
+         * @throws \GraphQL\Validator\ValidationAborted
          */
         protected function isValidValueNode(\GraphQL\Validator\QueryValidationContext $context, \GraphQL\Language\AST\ValueNode $node): void
         {
@@ -26627,18 +29068,16 @@ namespace GraphQL\Validator\Rules {
         {
         }
         /**
-         * A var type is allowed if it is the same or more strict than the expected
-         * type. It can be more strict if the variable type is non-null when the
-         * expected type is nullable. If both are list types, the variable item type can
-         * be more strict than the expected item type.
+         * A var type is allowed if it is the same or more strict than the expected type.
+         * It can be more strict if the variable type is non-null when the expected type is nullable.
+         * If both are list types, the variable item type can be more strict than the expected item type.
          */
         public static function badVarPosMessage(string $varName, string $varType, string $expectedType): string
         {
         }
         /**
-         * Returns true if the variable is allowed in the location it was found,
-         * which includes considering if default values exist for either the variable
-         * or the location at which it is located.
+         * Returns true if the variable is allowed in the location it was found.
+         * This includes considering if default values exist for either the variable or the location at which it is located.
          *
          * @param \GraphQL\Language\AST\ValueNode|null $varDefaultValue
          * @param mixed $locationDefaultValue
@@ -26672,6 +29111,12 @@ namespace GraphQL\Validator {
         public function getSchema(): ?\GraphQL\Type\Schema
         {
         }
+    }
+    /**
+     * Thrown by QueryValidationContext once validation exceeds its error or fragment work limit.
+     */
+    class ValidationAborted extends \Exception
+    {
     }
 }
 namespace {
